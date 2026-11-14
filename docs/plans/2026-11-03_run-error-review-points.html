@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>run() エラー処理 レビュー指摘</title>
+<style>
+:root{color-scheme:light}
+html,body{background:#FBFAF7;color:#1F2530}
+body{font:16px/1.7 -apple-system,"Segoe UI","Yu Gothic UI",Meiryo,sans-serif;max-width:880px;margin:0 auto;padding:1.5rem}
+h1{font-size:1.4rem;border-bottom:3px solid #1F6B4A;padding-bottom:.4rem}
+h2{font-size:1.1rem;border-left:5px solid #1F6B4A;padding-left:.5rem;margin-top:2rem}
+table{border-collapse:collapse;width:100%;background:#fff;margin:.5rem 0}
+th,td{border:1px solid #C9CEC4;padding:.4rem .7rem;text-align:left}th{background:#EEF0EA}
+.ok{background:#E7F4EC}.ng{background:#F9E1DD}.wn{background:#FBF0CC}.bl{background:#E6EFFA}
+pre{background:#F1F3EE;border:1px solid #D8DCD4;border-radius:6px;padding:.8rem;overflow-x:auto;line-height:1.5;font-size:.9rem}
+pre .m{background:#F9E1DD;display:block}pre .g{background:#FBF0CC;display:block}pre i{color:#B23A2E;font-style:normal;font-weight:bold}
+code{background:#EEF0EA;padding:.1rem .35rem;border-radius:3px}
+.flow{display:flex;align-items:stretch;gap:.4rem;flex-wrap:wrap;margin:.6rem 0}
+.flow>div{padding:.5rem .7rem;border-radius:6px;border:2px solid;font-size:.92rem;flex:1;min-width:130px;text-align:center}
+.flow>b{align-self:center;font-size:1.3rem;color:#4A5361}
+.c{padding:.6rem .9rem;margin:.5rem 0;border-radius:6px;border-left:5px solid;display:flex;gap:.6rem}
+.c.r{background:#F9E1DD;border-color:#B23A2E}.c.y{background:#FBF0CC;border-color:#A06A00}.c.b{background:#E6EFFA;border-color:#1D4F91}
+.c input{margin-top:.5rem;width:1.1rem;height:1.1rem;flex:none}.c.done span{text-decoration:line-through;color:#4A5361}
+.n{font-weight:bold}.cap{color:#4A5361;font-size:.9rem}
+#p{font-weight:bold;margin:.4rem 0}#bar{height:10px;background:#DDE0D8;border-radius:9px;overflow:hidden}#f{height:100%;width:0;background:#1F6B4A}
+</style></head><body>
+<h1>run() エラー処理 レビュー指摘</h1>
+<p>対象：<code>PollenNotificationScheduler.run()</code> ／ 2026-11-03 ／ ①の表への指摘</p>
+
+<h2>0. 表の方針 ＝ B案（失敗したら進まない）に近い</h2>
+<table>
+<tr><th>場合</th><th>正常？</th><th>ログ</th><th>判定に進む？</th></tr>
+<tr class="ok"><td>404</td><td>正常</td><td>「観測期間外」</td><td>進まない</td></tr>
+<tr class="ng"><td>その他の失敗</td><td>異常</td><td>エラー内容</td><td>（取得失敗として通知）</td></tr>
+<tr class="ng"><td><code>send</code> の失敗</td><td>異常</td><td>エラー内容</td><td>－</td></tr>
+</table>
+
+<h2>1. 表とコードが逆（<code>finally</code> の意味）</h2>
+<p>今のコード（<code>run()</code> 抜粋）。色の付いた部分が問題です。</p>
+<pre>try {
+    ingestService.ingest(cityCode, nowDate);
+} catch (HttpClientErrorException.NotFound e) {
+    // TODO …（何もしない）
+} finally {
+<span class="m">    latest = measurementRepo.findFirstByOrderByMeasuredAtDesc();   <i>← 成功・404・その他、どれでも実行</i></span>
+<span class="m">    …判定…</span>
+<span class="g">    sender.send(…);                                                <i>← ここで例外が出ると…（指摘2）</i></span>
+}</pre>
+<p>結果ごとの動き（<span class="cap">○＝表の方針どおり ／ ✖＝食い違い</span>）</p>
+<table>
+<tr><th>ingest の結果</th><th>今のコード</th><th>表の方針</th><th>一致</th></tr>
+<tr><td>成功</td><td>判定する</td><td>判定する</td><td class="ok">○</td></tr>
+<tr><td>404</td><td>古い値で判定する</td><td>進まない</td><td class="ng">✖</td></tr>
+<tr><td>その他（5xx等）</td><td>古い値で判定する ＋ 例外が上へ</td><td>進まない ＋ 失敗通知</td><td class="ng">✖</td></tr>
+</table>
+<p>考えること：<b>「どの場合だけ」後続へ進ませたいか</b>。それは <code>finally</code>（必ず実行）の意味と合うか？</p>
+
+<h2>2. 元の例外が消える</h2>
+<div class="flow">
+<div class="ng" style="border-color:#B23A2E">ingest が<br><b>5xx 例外</b></div><b>→</b>
+<div class="wn" style="border-color:#A06A00"><code>finally</code> 実行</div><b>→</b>
+<div class="ng" style="border-color:#B23A2E"><code>send</code> も<br><b>例外</b></div><b>→</b>
+<div class="bl" style="border-color:#1D4F91">呼び出し元に届くのは<br><b>send の例外だけ</b><br><span class="cap">5xx は消える</span></div>
+</div>
+<p class="cap">Java の仕様：<code>finally</code> 内で例外が出ると、元の例外は失われる。2行目と3行目が重なると、ログにも残らず原因が追えない。</p>
+
+<h2>3. 列の問いがずれている（2つの問いに分ける）</h2>
+<div class="flow">
+<div class="bl" style="border-color:#1D4F91">問い①<br><b>花粉判定に進むか</b><br><span class="cap">古い値で判定してよいか</span><br>→ おそらく<b>進まない</b></div>
+<div class="bl" style="border-color:#1D4F91">問い②<br><b>失敗を通知するか</b><br><span class="cap">「取得失敗」を知らせるか</span><br>→ <b>する</b></div>
+</div>
+<p class="cap">2行目の「取得失敗として通知する」は②への答え。列の問い（①）には未回答。</p>
+
+<h2>4. 失敗通知で決めること</h2>
+<div class="flow">
+<div class="ok" style="border-color:#1F6B4A">花粉の通知</div><b>→</b><div class="bl" style="border-color:#1D4F91">Discord</div>
+<b>／</b>
+<div class="wn" style="border-color:#A06A00">失敗の通知</div><b>→</b><div class="bl" style="border-color:#1D4F91">Discord<br><b>（同じ経路）</b></div>
+</div>
+<ul>
+<li><code>send</code> 自体が落ちたら、失敗通知も届かない → そのときは<b>ログだけ</b>で良いか</li>
+<li><code>send(String)</code> のままで、通常通知と失敗通知を区別できるか</li>
+<li>Phase 2 に入れるか、後に回すか</li>
+</ul>
+
+<h2>5. ログの「場合によって」が曖昧</h2>
+<table>
+<tr><th>失敗の種類</th><th>例</th><th>重要度は？</th></tr>
+<tr class="wn"><td>直りそう</td><td>通信断・5xx</td><td>✏️ <span class="cap">（要決定）</span></td></tr>
+<tr class="ng"><td>直らない</td><td>CSV不正・地点なし</td><td>✏️ <span class="cap">（要決定）</span></td></tr>
+</table>
+<p class="cap">ログレベル（<code>warn</code> / <code>error</code> など）の出し分けに関係。</p>
+
+<h2>6. 表に1行不足：例外が出ないのに古い値</h2>
+<div class="flow">
+<div class="bl" style="border-color:#1D4F91">DB に<b>昨日まで</b>のデータ</div><b>→</b>
+<div class="ok" style="border-color:#1F6B4A">今日の ingest<br><b>成功</b>（0件）</div><b>→</b>
+<div class="wn" style="border-color:#A06A00">最新値 ＝ <b>昨日</b></div><b>→</b>
+<div class="ng" style="border-color:#B23A2E">例外なしで<br><b>通知判定へ</b></div>
+</div>
+<p class="cap">例外が出ないので、<code>catch</code> では防げない。鮮度チェック（最新値が今日か）と対。表に4行目として足す。</p>
+
+<h2>チェックリスト</h2>
+<div id="p"></div><div id="bar"><div id="f"></div></div>
+<div class="c r"><input type="checkbox"><span><span class="n">1.</span> 判定・通知を「どの場合だけ」実行するか決め、表と一致させる</span></div>
+<div class="c r"><input type="checkbox"><span><span class="n">2.</span> <code>finally</code> 内の例外で元の例外が消えない構造にする</span></div>
+<div class="c y"><input type="checkbox"><span><span class="n">3.</span> 表の「判定に進む？」を①②の2つの問いに分けて書く</span></div>
+<div class="c y"><input type="checkbox"><span><span class="n">4.</span> 失敗通知：<code>send</code> 失敗時の扱い／区別の方法／Phase 2 に入れるかを決める</span></div>
+<div class="c b"><input type="checkbox"><span><span class="n">5.</span> ログの出し分け（直りそう／直らない）を決める</span></div>
+<div class="c b"><input type="checkbox"><span><span class="n">6.</span> 表に4行目「ingest成功・最新値が古い」を足す</span></div>
+<div class="c y"><input type="checkbox"><span><b>確認：</b>③ B案で確定か</span></div>
+<div class="c y"><input type="checkbox"><span><b>確認：</b>⑥ <code>catch</code> の置き場所（呼び出し元 or <code>ingest</code> の中）</span></div>
+
+<script>
+(()=>{const K='pollen-notify:run-error-review:',cs=[...document.querySelectorAll('.c')];
+const up=()=>{const d=cs.filter(c=>c.classList.contains('done')).length;
+p.textContent=d+' / '+cs.length+' 完了';f.style.width=d/cs.length*100+'%'};
+cs.forEach((c,i)=>{const b=c.querySelector('input');
+if(localStorage[K+i]==='1'){b.checked=true;c.classList.add('done')}
+b.onchange=()=>{c.classList.toggle('done',b.checked);localStorage[K+i]=b.checked?'1':'0';up()}});up()})();
+</script></body></html>

@@ -47,6 +47,18 @@
 
 <ul class="doc-list">
   <li>
+    <a href="guides/2026-11-15_Phase3課題K-通知設定の保存.html">Phase 3 課題K：通知設定を DB に保存する</a>
+    <span class="doc-meta">2026-11-15</span>
+    <span class="phase-badge">Phase 3</span>
+    <p class="doc-desc">固定値だったしきい値・対象地点を「通知設定」として DB に持つための第一歩。Flyway V3・Entity・Repository を、設計判断4つ（誰の設定か／しきい値の持ち方／地点の持ち方／時間帯）を決めてから書く。答えのコードは載せず、チェックリストで進捗管理。課題の一覧は docs/roadmap.md。</p>
+  </li>
+  <li>
+    <a href="guides/2026-11-03_Phase2課題J-runのエラー処理ヒント.html">Phase 2 課題J：run() のエラー処理ヒント</a>
+    <span class="doc-meta">2026-11-03</span>
+    <span class="phase-badge">Phase 2</span>
+    <p class="doc-desc">PollenNotificationScheduler.run() の空catch・古い値での通知・send失敗の扱いについて、失敗の3分類／catchの範囲／続行かreturnか／ログ／二重catchの6つの観点で考えるヒント集。答えのコードは載せず、チェックリストで進捗管理。</p>
+  </li>
+  <li>
     <a href="guides/2026-10-09_Phase2ガイド-しきい値判定とDiscord通知.html">Phase 2 ガイド：しきい値判定・Discord通知・定期実行</a>
     <span class="doc-meta">2026-10-09</span>
     <span class="phase-badge">Phase 2</span>
@@ -181,6 +193,8 @@ docs/
 <h2>🗓 時系列（最近の更新順）</h2>
 <table>
 <tr><th>日付</th><th>カテゴリ</th><th>ドキュメント</th></tr>
+<tr><td>2026-11-15</td><td><span class="badge badge-guide">Guide</span></td><td><a href="guides/2026-11-15_Phase3課題K-通知設定の保存.html">Phase 3 課題K：通知設定を DB に保存する</a></td></tr>
+<tr><td>2026-11-03</td><td><span class="badge badge-guide">Guide</span></td><td><a href="guides/2026-11-03_Phase2課題J-runのエラー処理ヒント.html">Phase 2 課題J：run() のエラー処理ヒント</a></td></tr>
 <tr><td>2026-10-09</td><td><span class="badge badge-guide">Guide</span></td><td><a href="guides/2026-10-09_Phase2ガイド-しきい値判定とDiscord通知.html">Phase 2 ガイド：しきい値判定・Discord通知・定期実行</a></td></tr>
 <tr><td>2026-06-14</td><td><span class="badge badge-guide">Guide</span></td><td><a href="guides/2026-06-14_Phase1完成-ingest実行と動作確認.html">Phase 1 完成：ingest を動かして DB保存を確認する</a></td></tr>
 <tr><td>2026-06-14</td><td><span class="badge badge-guide">Guide</span></td><td><a href="guides/2026-06-14_レイヤー構成とパッケージの役割.html">レイヤー構成とパッケージの役割（client / dto / service / entity / repository）</a></td></tr>

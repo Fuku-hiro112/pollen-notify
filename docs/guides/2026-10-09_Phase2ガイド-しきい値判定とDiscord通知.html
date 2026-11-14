@@ -85,7 +85,9 @@ Phase 1と同じく<strong>進捗管理表</strong>です。チェックはブ�
   <li data-sync="schedule"><strong>H</strong>：<code>@Scheduled</code> で定期実行化<span class="status st-todo">未</span>
       <span class="memo">今は起動時1回（<code>IngestRunner</code>）のみ → <a href="#schedule">§4</a></span></li>
   <li data-sync="verify"><strong>I</strong>：実際にDiscordへ届くのを確認<span class="status st-todo">未</span>
-      <span class="memo">しきい値を超える/超えないケース両方で確認 → <a href="#verify">§5</a></span></li>
+      <span class="memo">しきい値を超える/超えない/境界/指定時刻の4項目は確認済み（2026-10-19）。残り：<code>IngestRunner</code> を <code>@Profile</code> で開発用に絞る → <a href="#verify">§5</a></span></li>
+  <li data-sync="improve"><strong>J</strong>（改善）：観測期間外の404を「データ無し」として扱う<span class="status st-todo">未</span>
+      <span class="memo">H と I が終わってから取り組む小さな改善。Phase 2 クリアの条件には含めない → <a href="#improve">§6</a></span></li>
 </ul>
 </div>
 
@@ -97,10 +99,11 @@ Phase 1と同じく<strong>進捗管理表</strong>です。チェックはブ�
     <li><a href="#discord">3. 課題G：通知ポート抽象化 + Discord通知</a></li>
     <li><a href="#schedule">4. 課題H：@Scheduled で定期実行化</a></li>
     <li><a href="#verify">5. 課題I：動かして確認</a></li>
-    <li><a href="#pitfall">6. やりがちな失敗</a></li>
-    <li><a href="#check">7. 理解度チェック</a></li>
-    <li><a href="#next">8. 次にやること（Phase 3 予告）</a></li>
-    <li><a href="#history">9. 更新履歴</a></li>
+    <li><a href="#improve">6. 課題J（改善）：観測期間外の404の扱い</a></li>
+    <li><a href="#pitfall">7. やりがちな失敗</a></li>
+    <li><a href="#check">8. 理解度チェック</a></li>
+    <li><a href="#next">9. 次にやること（Phase 3 予告）</a></li>
+    <li><a href="#history">10. 更新履歴</a></li>
   </ol>
 </nav>
 
@@ -299,11 +302,29 @@ public class DiscordNotificationSender implements NotificationSender {
 <span class="box-label">🖊️ あなたが調べる・決める</span>
 <ul style="margin:0.4rem 0;">
   <li>Discord Webhookは、どういうJSONを受け取りますか？（公式ドキュメント参照。ヒント：キーは1語で、値がメッセージ本文）</li>
-  <li><code>PollenApiClient</code> が <code>@Value("${pollen-api.base-url}")</code> を使っていたのと同じパターンで、
-      <code>application.yml</code> に <code>discord.webhook-url</code> を追加し、実体は <code>.env</code> に置く（既存の<code>POSTGRES_*</code>と同じ扱い）</li>
   <li><strong>Webhook URLは秘密情報</strong>です。<code>.env</code> は <code>.gitignore</code> に入っているか確認しましたか？</li>
 </ul>
 </div>
+
+<div class="implementation">
+<span class="box-label">🔵 application.yml と .env の紐づけ（具体的な手順）</span>
+<code>@Value("${discord.webhook-url}")</code> は、<code>application.yml</code> に <code>discord.webhook-url</code> というキーが
+無いと解決できず、<strong>Spring起動時に例外で落ちます</strong>（<code>pollen-api.base-url</code> と全く同じ仕組み）。
+<ol style="margin:0.4rem 0;">
+<li><code>.env</code> には、確認したところ既に <code>WEBHOOK_URL</code> というキーで値が入っています（<code>POSTGRES_DB</code>などと同じ並び）</li>
+<li><code>application.yml</code> に、<code>pollen-api:</code> と同じ階層で以下を追加する：</li>
+</ol>
+<pre><code># Discord通知
+discord:
+  webhook-url: ${WEBHOOK_URL}</code></pre>
+<p>これで「<code>.env</code>の<code>WEBHOOK_URL</code>」→「<code>application.yml</code>の<code>discord.webhook-url</code>」→
+「<code>@Value("${discord.webhook-url}")</code>」という3段の橋渡しが繋がります。<code>POSTGRES_DB</code>→<code>${POSTGRES_DB}</code>の対応づけと同じ考え方です。</p>
+</div>
+
+<ul class="checklist">
+  <li><code>application.yml</code> に <code>discord.webhook-url: ${WEBHOOK_URL}</code> を追加した</li>
+  <li><code>DiscordNotificationSender</code> を単体で動かし、プレースホルダ解決エラーが出ないことを確認した</li>
+</ul>
 
 <div class="concept">
 <span class="box-label">🟢 決定：文面の形（2026-10-10）</span>
@@ -382,7 +403,9 @@ APIへの負荷的にも目的的にも不向きです。<code>cron</code>で「
 <div class="warning">
 <span class="box-label">🟡 設計判断④：IngestRunner はどうする？</span>
 <code>IngestRunner</code>（起動時1回）を削除して<code>@Scheduled</code>に一本化するか、
-開発中の手動確認用として残すかは選べます。削除する場合、§5の動作確認は <code>@Scheduled</code> の実行時刻を待つ必要がある点に注意。
+開発中の手動確認用として残すかは選べます。削除する場合、§5の動作確認は <code>@Scheduled</code> の実行時刻を待つ必要がある点に注意。<br><br>
+<strong>✅ 決定（2026-10-19）：<code>@Profile</code> で開発用に絞って残す。</strong>
+理由：隔離e2eで、<code>IngestRunner</code> と <code>Scheduler</code> が起動時に同時に取り込んで unique 制約違反が起きることを実際に確認したため。やり方は <a href="#verify">§5 の「課題I の後片付け」</a>。
 </div>
 
 <ul class="checklist">
@@ -409,11 +432,137 @@ APIへの負荷的にも目的的にも不向きです。<code>cron</code>で「
 <span class="box-label">🟣 テスト用データの作り方のヒント</span>
 Phase 1で確認した通り、花粉の観測期間外は404になります。しきい値を超える値を確実に用意したい場合、
 <a href="../references/2026-06-03_ポールンロボAPI仕様メモ.html">APIの実レスポンス例</a>にある観測期間内の日付（例：花粉が多い3月）を使うか、
-あるいは判定ロジック（F）だけを単体で動かして固定の数値（例：<code>decision.shouldNotify(999)</code>）で試すと、APIの季節に振り回されずに確認できます。
+あるいは判定ロジック（F）だけを単体で動かして固定の数値（例：<code>decision.shouldNotify(999)</code>）で試すと、APIの季節に振り回されずに確認できます。<br><br>
+<strong>観測期間外の404は、この課題Iの段階では対処しません。</strong>確認は観測期間内の日付で行い、404の扱いは
+<a href="#improve">§6 課題J</a>で、H と I が終わってから改めて考えます。
 </div>
 
 <!-- ============================================================ -->
-<h2 id="pitfall">6. やりがちな失敗</h2>
+<h3>課題I の後片付け：<code>IngestRunner</code> を開発用だけに絞る</h3>
+
+<div class="concept">
+<span class="box-label">🟢 やさしく説明：何がぶつかっているのか</span>
+お店に例えます。<code>IngestRunner</code> は「開店と同時に、棚へ荷物を1回入れる係」、<code>Scheduler</code> は「毎朝7時に、同じ棚へ荷物を入れて、お客さんに知らせる係」です。<br>
+アプリを起動した瞬間、この2人が<strong>同じ棚に、同じ荷物を、同時に</strong>入れようとします。棚には「同じ荷物は1つだけ」というルール
+（<span class="term" data-tooltip="DBで『同じ値の行は2つ作れない』と決めるルール。破ろうとするとエラーになる">unique制約</span>）があるので、後から入れようとした側がエラーになります。
+</div>
+
+<div class="implementation">
+<span class="box-label">🔵 確認済みの事実（隔離e2e・2026-10-18）</span>
+6シナリオのうち2つで、起動時に <code>duplicate key value violates unique constraint</code> がログに出ました。
+通知の合否は PASS でしたが、<strong>衝突した回の <code>Scheduler</code> は判定・通知まで進めません</strong>。「たまたま通った」状態です。
+<code>existsBy...</code> で「あるか見てから保存」しても、<strong>見てから保存するまでの一瞬の隙</strong>に、もう一方が入れてしまうのが原因です。
+</div>
+
+<div class="user-task">
+<span class="box-label">🖊️ あなたがやること（ヒントだけ）</span>
+<code>IngestRunner</code> を<strong>開発用のときだけ動く</strong>ようにします。調べる手がかりは3つです。
+<ol style="margin:0.4rem 0;">
+  <li><code>@Profile</code> というアノテーション。<span class="term" data-tooltip="『開発用』『本番用』のように、アプリの動かし方に付ける名前。名前ごとに有効にするクラスや設定を切り替えられる">プロファイル</span>が合うときだけ、そのクラスを有効にします</li>
+  <li>プロファイルの<strong>名前</strong>は自分で決めます（開発用を表す短い名前）</li>
+  <li>プロファイルを<strong>有効にする方法</strong>は複数あります（環境変数・<code>application.yml</code>・起動引数など）。どれが今の開発の流れに一番合うか、自分で調べて選んでください
+    <ul style="margin:0.3rem 0;">
+      <li><strong>判断基準①（最重要）</strong>：何も指定しないとき、<code>IngestRunner</code> が<strong>動かない</strong>側になるか。事故は「付け忘れ」より「意図せず本番で有効になる」ほうで起きます</li>
+      <li><strong>基準②</strong>：その設定はコミットされるか（コミットされる場所に書くと、全員・全環境に効く。<code>application.yml</code> に <code>active: dev</code> と書くと目的に反する）</li>
+      <li><strong>基準③</strong>：自分の起動経路（IntelliJ・<code>./gradlew bootRun</code>・隔離e2eの <code>java -jar</code>）のそれぞれで、同じ結果になるか</li>
+      <li><strong>基準④⑤</strong>：忘れにくさ・手間／すでに <code>.env</code> で設定を渡している流れとの一貫性</li>
+      <li>候補：環境変数 <code>SPRING_PROFILES_ACTIVE</code>、起動引数 <code>--spring.profiles.active</code>、<code>.env</code> に書く（効くかは自分で試して確かめる）</li>
+    </ul></li>
+</ol>
+</div>
+
+<div class="danger">
+<span class="box-label">🔴 ハマりやすいところ</span>
+<ul style="margin:0.3rem 0;">
+  <li><strong>プロファイルを何も指定しないと、<code>IngestRunner</code> は動かなくなります。</strong>これは狙いどおりです。「動かない＝壊れた」と勘違いしないこと</li>
+  <li>開発用の手動確認をするときは、プロファイルの指定を忘れると取り込みが走らず、データが増えません</li>
+  <li><code>IngestRunner</code> の日付は <code>LocalDate.of(2026,3,1)</code> 固定です。開発用に残すなら固定のままで構いません（観測期間内の日付で確認するため）</li>
+</ul>
+</div>
+
+<ul class="checklist">
+  <li><code>IngestRunner</code> に <code>@Profile</code> を付け、開発用のときだけ動くようにした</li>
+  <li>プロファイルの名前と、有効にする方法を自分で選び、理由を言葉にできる</li>
+  <li>プロファイルを<strong>指定せず</strong>起動すると <code>IngestRunner</code> が動かず、<strong>指定して</strong>起動すると動くことを、ログで確かめた</li>
+  <li>隔離e2e（<code>bash scripts/e2e/run.sh</code>）で、「起動時の取り込み衝突」の警告が消えた（Claudeに実行を頼んでOK）</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="improve">6.<span class="step-num">J</span>課題J（改善）：観測期間外の404を「データ無し」として扱う</h2>
+
+<div class="warning">
+<span class="box-label">🟡 これは「H と I が終わってから」の課題です</span>
+Phase 2 のゴール（しきい値を超えたらDiscordに届く）は、F〜I で達成できます。
+この課題Jは、動くものができたあとに取り組む<strong>小さな改善</strong>で、Phase 2 クリアの条件には含めません。<br><br>
+先に回す理由は3つです。
+<ol style="margin:0.4rem 0;">
+  <li>H・I のゴール（判定 → 通知の流れが動く）とは別の問題で、混ぜると原因の切り分けが難しくなる</li>
+  <li>H で「ingest → 判定 → 通知」の流れができてからの方が、<strong>「データ無しのとき、後ろの判定・通知はどうするか」</strong>が具体的に見える</li>
+  <li>I の動作確認は観測期間内の日付（例：3月）で行うので、404には邪魔されない</li>
+</ol>
+</div>
+
+<div class="concept">
+<span class="box-label">🟢 やさしく説明：何が困っているのか</span>
+花粉の観測は、1年中行われているわけではありません。観測期間外（秋〜冬など）にAPIを呼ぶと、
+<span class="term" data-tooltip="HTTPの応答コードのひとつ。「その住所には何もありません」を意味する">404 Not Found</span>が返り、
+今のコードはそれを<strong>例外のまま</strong>外へ投げてしまいます。<br><br>
+たとえるなら、棚卸しに倉庫へ行ったら「<strong>在庫が0個</strong>」ではなく「<strong>棚そのものが無い</strong>」と言われた状態です。
+これは故障ではなく、「今の季節はデータが無い」という<strong>ごく普通の状態</strong>です。
+それなのに「異常事態！」として扱うと、毎日エラーログが出て、本当の異常が埋もれてしまいます。
+</div>
+
+<div class="implementation">
+<span class="box-label">🔵 確認済みの事実（<a href="../references/2026-06-03_ポールンロボAPI仕様メモ.html#outofseason">APIメモ §6</a>）</span>
+<table>
+<tr><th>状況</th><th>応答</th><th>意味</th><th>どう扱いたいか</th></tr>
+<tr><td>観測期間外</td><td><code>404</code> <code>data does not exist</code></td><td>データが無い（正常な状態）</td><td>「データ無し」として扱う</td></tr>
+<tr><td>未来日を指定</td><td><code>400</code> <code>start must be less than or equal today</code></td><td>呼び出し側の誤り（バグ）</td><td>握りつぶさない</td></tr>
+<tr><td>サーバー障害・通信失敗など</td><td>（その他のエラー）</td><td>本当の異常</td><td>握りつぶさない</td></tr>
+</table>
+<ul style="margin:0.4rem 0;">
+  <li>観測期間の境界日（<code>citycode=27123</code> では 2026-08-24）は<strong>地点・花粉の種類で変わる可能性</strong>があり、「○月×日以降は必ず404」という決め打ちはできません。</li>
+  <li>だから「日付で判定してAPIを呼ばない」ではなく、<strong>返ってきた404を受け止める</strong>形が素直です。</li>
+</ul>
+</div>
+
+<div class="user-task">
+<span class="box-label">🖊️ あなたが決める（設計判断⑤：どこで404を捕まえる？）</span>
+<table>
+<tr><th>候補</th><th>良い点</th><th>気になる点</th></tr>
+<tr><td><code>PollenApiClient</code></td><td>「APIは期間外に404を返す」というAPI固有の事情を、この層に閉じ込められる</td><td>「データ無し」を呼び出し側へどう伝えるかを決める必要がある</td></tr>
+<tr><td><code>PollenIngestService</code></td><td>「データ無しならどうするか」という業務の判断を、業務の層で書ける</td><td>HTTPの例外型（<code>HttpClientErrorException</code>）を業務の層が知ってしまう</td></tr>
+</table>
+<span class="box-label" style="margin-top:0.8rem;">🖊️ 設計判断⑥：「データ無し」をどう伝える？</span>
+<ul style="margin:0.4rem 0;">
+  <li>空の文字列 ／ 空のリスト ／ <code>Optional</code> ／ 専用の例外、など複数の選択肢があります</li>
+  <li>戻り値を変えると、その先の処理（CSVの解析、保存）が空のデータをどう扱うかも変わります。<strong>実際に動かして確かめてください</strong></li>
+</ul>
+<span class="box-label" style="margin-top:0.8rem;">🖊️ 設計判断⑦：データ無しのときの振る舞い</span>
+<ul style="margin:0.4rem 0;">
+  <li>ログに残すか（残すなら <code>INFO</code> か <code>WARN</code> か。「正常な状態」である点を踏まえて考える）</li>
+  <li>後ろの判定・通知を呼ぶか、呼ばないか</li>
+</ul>
+</div>
+
+<div class="danger">
+<span class="box-label">🔴 やりがちな失敗：何でも捕まえてしまう</span>
+<code>catch (Exception e)</code> のように<strong>全部の例外を握りつぶす</strong>と、400（バグ）や通信失敗まで「データ無し」に見えてしまい、
+本当の異常に気づけなくなります。捕まえるのは<strong>404だけ</strong>です。
+</div>
+
+<ul class="checklist">
+  <li>404 と 400 の違い（正常な状態か、呼び出し側の誤りか）を説明できる</li>
+  <li>404を捕まえる層を選び、理由を言葉にできる</li>
+  <li>捕まえているのは<strong>404だけ</strong>で、400やその他の例外は握りつぶしていない</li>
+  <li>「データ無し」の伝え方を決めて実装した</li>
+  <li>観測期間外の日付で実行し、<strong>例外で落ちず</strong>、ログに残ることを確認した</li>
+  <li>観測期間内（3月など）の日付では、従来どおり保存・通知されることを確認した</li>
+  <li>日付の固定（<code>LocalDate.of(2026,3,1)</code>）が残っていれば、今日の日付に戻した</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="pitfall">7. やりがちな失敗</h2>
 <div class="danger">
 <ul style="margin:0.3rem 0;">
   <li><strong>しきい値の境界を逆に書く</strong> → <code>&gt;</code> と <code>&gt;=</code> を取り違えて、ちょうどの値で通知する/しないが意図と逆になる</li>
@@ -421,10 +570,11 @@ Phase 1で確認した通り、花粉の観測期間外は404になります。�
   <li><strong>@EnableScheduling を付け忘れる</strong> → <code>@Scheduled</code> を付けても何も起きない（エラーも出ないので気づきにくい）</li>
   <li><strong>fixedRateで短い間隔を指定</strong> → 外部APIへの過剰なアクセスになる。Phase 1の404/400の仕様を思い出す</li>
   <li><strong>通知ロジックとDiscord送信を1つのクラスに混ぜる</strong> → 後でLINE通知を追加する時、判定ロジックまで書き直すことになる（§3の抽象化の意味が消える）</li>
+  <li><strong>404の対処で、全部の例外を握りつぶす</strong> → 400（バグ）や通信失敗まで「データ無し」に見えて、本当の異常に気づけなくなる（§6）</li>
 </ul>
 </div>
 
-<h2 id="check">7. 理解度チェック</h2>
+<h2 id="check">8. 理解度チェック</h2>
 <details><summary>Q1. しきい値をPhase 2では固定値にする理由は？</summary>
 <p>ユーザーごとの通知設定（Notification Preference）のDB管理はPhase 3の担当。今作っていない機能を先取りして作らない、というシンプルさの原則。</p></details>
 <details><summary>Q2. NotificationSender をインターフェースにする理由は？</summary>
@@ -436,9 +586,9 @@ Phase 1で確認した通り、花粉の観測期間外は404になります。�
 <details><summary>Q5. なぜF（判定ロジック）から作り、H（定期実行）を最後にするのか？</summary>
 <p>定期実行を先に作ると、動作確認のたびに実行時刻を待つ必要がある。外部依存のない純粋なロジックから作ることで、速く・安全に試行錯誤できる。</p></details>
 
-<h2 id="next">8. 次にやること（Phase 3 予告）</h2>
+<h2 id="next">9. 次にやること（Phase 3 予告）</h2>
 <div class="tip">
-このガイドが全部埋まれば <strong>Phase 2 クリア</strong>（しきい値を超えたらDiscordに届く）。次の Phase 3 では：
+課題F〜Iが埋まれば <strong>Phase 2 クリア</strong>（しきい値を超えたらDiscordに届く）。課題J（404の扱い）は、そのあとの小さな改善課題です。次の Phase 3 では：
 <ul style="margin:0.4rem 0;">
   <li><strong>通知設定（Notification Preference）をREST APIで管理</strong>：今は固定値だったしきい値・対象地域・通知時間帯をユーザーごとに設定可能にする</li>
   <li><strong>API設計・認証・テスト</strong>が学習対象に入ってくる</li>
@@ -447,10 +597,13 @@ Phase 1で確認した通り、花粉の観測期間外は404になります。�
 </div>
 
 <hr style="margin:3rem 0; border:none; border-top:1px dashed #C9CEC4;">
-<h2 id="history">9. 更新履歴</h2>
+<h2 id="history">10. 更新履歴</h2>
 <ul style="font-size:0.9rem; color:#3D4654;">
   <li><strong>2026-10-09（初版）</strong>：Phase 1完了を受けて作成。F（しきい値判定）→G（Discord通知）→H（定期実行）の順を推奨する理由を添えて構成。</li>
   <li><strong>2026-10-10（設計決定を反映）</strong>：ユーザーとの相談で THRESHOLD=10 に決定。日本気象協会の4段階基準（少ない/やや多い/多い/非常に多い）を調査し、boolean判定から <code>PollenLevel</code> enumへ設計を発展。通知文面「花粉通知：○○の花粉状況は、やや多いでしょう（値:15個/m³）」を決定し §2・§3 を更新。1時間値と1日基準の粒度の違い、個/cm²と個/m³の単位の食い違いは未確認のまま仮採用と明記。</li>
+  <li><strong>2026-10-10（§3追記）</strong>：<code>application.yml</code> と <code>.env</code>（<code>WEBHOOK_URL</code>）の紐づけ手順が抜けていたため追加。<code>@Value("${discord.webhook-url}")</code> が解決できず起動時に落ちる、という実際に踏んだ落とし穴を反映。</li>
+  <li><strong>2026-10-13（課題Jを追加）</strong>：課題Gの実機確認（Discordへの送信）が通った後、起動時に観測期間外の404で <code>IngestRunner</code> が落ちることを実際に確認。404の扱いを「H と I が終わってから取り組む小さな改善課題（課題J）」として §6 に追加し、Phase 2 クリアの条件（F〜I）には含めないと明記。以降の節番号を繰り下げ。</li>
+  <li><strong>2026-10-19（§5に後片付けを追加）</strong>：隔離e2e（<code>scripts/e2e/run.sh</code> と、指定時刻に1回だけ動くことを確かめる <code>run_cron_time.sh</code>）で課題I の4項目を確認。その際、起動時に <code>IngestRunner</code> と <code>Scheduler</code> が同時に取り込んで unique 制約違反が起きることを実測したため、「<code>IngestRunner</code> を <code>@Profile</code> で開発用に絞る」を §5 に追加。設計判断④に決定を記録。</li>
 </ul>
 
 <script>

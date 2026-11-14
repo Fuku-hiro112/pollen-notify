@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 2 課題J：PollenNotificationScheduler.run() のエラー処理ヒント</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { background-color: #FBFAF7; color: #1F2530; }
+  body { font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+         max-width: 900px; margin: 0 auto; padding: 2rem; line-height: 1.8; font-size: 16px; }
+  h1 { border-bottom: 3px solid #1F6B4A; padding-bottom: 0.5rem; font-size: 1.7rem; }
+  h2 { border-left: 5px solid #1F6B4A; padding-left: 0.6rem; margin-top: 2.6rem; font-size: 1.3rem; }
+  h3 { margin-top: 1.6rem; font-size: 1.1rem; }
+  a { color: #1D4F91; }
+  .lead { color: #4A5361; }
+  .step-num { display: inline-block; background: #B23A2E; color: #FFFFFF; border-radius: 50%;
+              width: 1.9rem; height: 1.9rem; line-height: 1.9rem; text-align: center; margin-right: 0.5rem; font-size: 1rem; }
+
+  /* tooltip */
+  .term { border-bottom: 1px dotted #1D4F91; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tooltip); position: absolute; left: 0; top: 1.7em; z-index: 10;
+    width: max-content; max-width: 320px; white-space: normal;
+    background: #1F2530; color: #F5F6F8; padding: 0.5rem 0.7rem; border-radius: 6px;
+    font-size: 0.88rem; line-height: 1.5; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  }
+
+  /* 色分けボックス: 背景は淡色、文字は濃色で固定 */
+  .box { padding: 0.9rem 1.1rem; margin: 1rem 0; border-radius: 6px; border-left: 5px solid; color: #1F2530; }
+  .box > :first-child { margin-top: 0; } .box > :last-child { margin-bottom: 0; }
+  .box-label { font-weight: bold; display: block; margin-bottom: 0.3rem; }
+  .concept        { background: #E7F4EC; border-color: #1F6B4A; }
+  .implementation { background: #E6EFFA; border-color: #1D4F91; }
+  .warning        { background: #FBF0CC; border-color: #A06A00; }
+  .danger         { background: #F9E1DD; border-color: #B23A2E; }
+  .tip            { background: #EDE8F8; border-color: #5B3FA8; }
+  .user-task      { background: #FFFFFF; border: 2px dashed #1F6B4A; border-left-width: 5px; }
+
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; background: #FFFFFF; }
+  th, td { border: 1px solid #C9CEC4; padding: 0.5rem 0.8rem; text-align: left; vertical-align: top; }
+  th { background: #EEF0EA; }
+  td.fill { background: #FFFBEA; color: #1F2530; padding: 0.3rem; }
+  td.fill textarea { width: 100%; box-sizing: border-box; min-height: 3.2rem; resize: vertical;
+                     font: inherit; font-size: 0.92rem; line-height: 1.5; padding: 0.3rem 0.4rem;
+                     background: #FFFFFF; color: #1F2530; border: 1px solid #9AA09A; border-radius: 4px; }
+  td.fill textarea:focus { outline: 2px solid #1D4F91; border-color: #1D4F91; }
+  td.fill textarea::placeholder { color: #6A7380; }
+  .save-note { color: #4A5361; font-size: 0.9rem; margin-bottom: 0; }
+  td.ok { background: #E7F4EC; } td.ng { background: #F9E1DD; }
+  .cap { color: #4A5361; font-size: 0.9rem; }
+  code { background: #EEF0EA; color: #1F2530; padding: 0.1rem 0.4rem; border-radius: 3px; font-size: 0.9em; }
+  pre { background: #F1F3EE; color: #1F2530; border: 1px solid #D8DCD4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: transparent; padding: 0; }
+  .ln { color: #6A7380; user-select: none; }
+  .hl { background: #F9E1DD; }
+
+  .toc { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.8rem 1.5rem; border-radius: 6px; }
+  .toc ol { margin: 0.3rem 0; }
+  .diagram { margin: 1.5rem 0; text-align: center; background: #FFFFFF; border: 1px solid #D8DCD4; border-radius: 6px; padding: 0.5rem; }
+  .diagram svg { max-width: 100%; height: auto; }
+  .diagram figcaption { color: #4A5361; font-size: 0.9rem; }
+
+  details { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.7rem 1rem; border-radius: 6px; margin: 0.5rem 0; }
+  summary { cursor: pointer; font-weight: bold; }
+  .ab { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 700px) { .ab { grid-template-columns: 1fr; } body { padding: 1rem; } }
+
+  /* checklist */
+  ul.checklist { list-style: none; padding-left: 0; }
+  ul.checklist li { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.35rem 0; }
+  ul.checklist input[type=checkbox] { margin-top: 0.45rem; width: 1.1rem; height: 1.1rem; flex: none; }
+  ul.checklist li.done .check-body { text-decoration: line-through; color: #5A6472; }
+  .progress-bar { background: #DDE0D8; border-radius: 99px; height: 10px; overflow: hidden; }
+  .progress-fill { background: #1F6B4A; height: 100%; width: 0; transition: width .2s; }
+  .progress-label { font-weight: bold; margin: 0.5rem 0 0.3rem; }
+  .reset-btn { margin: 0.4rem 0; background: #FFFFFF; color: #1F2530; border: 1px solid #9AA09A; border-radius: 4px; padding: 0.2rem 0.7rem; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<h1>Phase 2 課題J：<code>run()</code> のエラー処理ヒント</h1>
+<p class="lead">対象：<code>PollenNotificationScheduler.run()</code>（毎朝7時に動く部分）／ 作成日 2026-11-03<br>
+このページは <strong>答えではなくヒント</strong>です。コードは書いていません。書くのはあなたです（<span class="term" tabindex="0" data-tooltip="このプロジェクトは学習が第一目的。Claudeは実装を代行せず、設計相談・レビュー・ヒント出しに徹する約束">メンター方針</span>）。</p>
+
+<nav class="toc">
+<strong>目次</strong>
+<ol>
+  <li><a href="#now">今のコードで起きていること</a></li>
+  <li><a href="#flow">全体の流れと「失敗が起きうる場所」</a></li>
+  <li><a href="#h1">ヒント①：失敗・異常を仕分ける（表は4行）</a></li>
+  <li><a href="#h2">ヒント②：何を <code>catch</code> するか</a></li>
+  <li><a href="#h3">ヒント③：<code>catch</code> した後、続けるか <code>return</code> するか</a></li>
+  <li><a href="#h4">ヒント④：握った例外を黙って捨てない</a></li>
+  <li><a href="#h5">ヒント⑤：<code>throws IOException</code> の意味</a></li>
+  <li><a href="#h6">ヒント⑥：同じ判断を2か所に書いていないか</a></li>
+  <li><a href="#h7">ヒント⑦：ingest の「その他の失敗」で <code>send</code> まで届かせる</a></li>
+  <li><a href="#h8">ヒント⑧：鮮度チェック（最新値が「今日」のものか）</a></li>
+  <li><a href="#check">理解度チェック</a></li>
+  <li><a href="#next">次にやること（チェックリスト）</a></li>
+</ol>
+</nav>
+
+<!-- ============ 1 ============ -->
+<h2 id="now">1. 今のコードで起きていること</h2>
+<p>読んで確認できた事実だけを挙げます（推測は含みません）。</p>
+
+<pre><code><span class="ln">36</span> try{
+<span class="ln">37</span>     ingestService.ingest(cityCode, nowDate);
+<span class="ln">38</span> }<span class="hl">catch (HttpClientErrorException e){</span>
+<span class="ln">39</span>
+<span class="ln">40</span> }                                  <span class="ln">← 中身が空 = 何も起きなかった扱い</span>
+<span class="ln">41</span>
+<span class="ln">43</span> Optional&lt;PollenMeasurement&gt; latest = measurementRepo.findFirstByOrderByMeasuredAtDesc();
+<span class="ln">   </span>                                    <span class="ln">↑ ingest が失敗しても、ここへそのまま進む</span>
+<span class="ln">51</span> sender.send(String.format(message, label, count));   <span class="ln">← 失敗時の扱いが未定義</span></code></pre>
+
+<div class="danger"><span class="box-label">🔴 気づく点</span>
+<ol>
+  <li><strong>空の <code>catch</code> は<span class="term" tabindex="0" data-tooltip="例外を捕まえたのに、ログも再スローもせず何もしないこと。後で原因を追えなくなる">握りつぶし</span></strong>です。しかも <code>HttpClientErrorException</code> は 4xx 全部。<strong>400（呼び出し側のバグ）まで「何もなかったこと」</strong>になります。方針は「404だけ」でした。</li>
+  <li><code>catch</code> の後もそのまま43行目へ進むので、<strong>ingest が失敗していても「DBにある昔の値」で判定・通知が走りえます</strong>。</li>
+  <li><code>sender.send()</code> は無防備です。Discord側が落ちているときの扱いが決まっていません。</li>
+</ol></div>
+
+<div class="warning"><span class="box-label">🟡 作業途中だと思いますが</span>
+<code>PollenApiClient.fetchRawCsv</code> の <code>catch</code> が空で、<code>return</code> も <code>throw</code> もありません。戻り値のあるメソッドなので、このままではコンパイルが通らないはずです。
+ここは <code>docs/現状決定.txt</code> の手順2（404だけ捕まえて独自例外へ翻訳）で直す箇所です。</div>
+
+<!-- ============ 2 ============ -->
+<h2 id="flow">2. 全体の流れと「失敗が起きうる場所」</h2>
+
+<figure class="diagram">
+<svg viewBox="0 0 860 330" role="img" aria-label="run() の流れ図。ingest、最新値取得、判定、通知の4段階で、それぞれ失敗しうる">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#4A5361"/></marker>
+  </defs>
+  <!-- boxes -->
+  <rect x="10"  y="90" width="170" height="70" rx="8" fill="#E6EFFA" stroke="#1D4F91" stroke-width="2"/>
+  <text x="95"  y="120" text-anchor="middle" font-size="15" fill="#1F2530" font-weight="bold">① ingest</text>
+  <text x="95"  y="143" text-anchor="middle" font-size="12" fill="#1F2530">API→CSV→DB保存</text>
+
+  <rect x="240" y="90" width="170" height="70" rx="8" fill="#E6EFFA" stroke="#1D4F91" stroke-width="2"/>
+  <text x="325" y="120" text-anchor="middle" font-size="15" fill="#1F2530" font-weight="bold">② 最新値を取得</text>
+  <text x="325" y="143" text-anchor="middle" font-size="12" fill="#1F2530">DBの最新1件</text>
+
+  <rect x="470" y="90" width="170" height="70" rx="8" fill="#E6EFFA" stroke="#1D4F91" stroke-width="2"/>
+  <text x="555" y="120" text-anchor="middle" font-size="15" fill="#1F2530" font-weight="bold">③ しきい値判定</text>
+  <text x="555" y="143" text-anchor="middle" font-size="12" fill="#1F2530">shouldNotify</text>
+
+  <rect x="700" y="90" width="150" height="70" rx="8" fill="#E6EFFA" stroke="#1D4F91" stroke-width="2"/>
+  <text x="775" y="120" text-anchor="middle" font-size="15" fill="#1F2530" font-weight="bold">④ 通知</text>
+  <text x="775" y="143" text-anchor="middle" font-size="12" fill="#1F2530">Discord へ send</text>
+
+  <line x1="180" y1="125" x2="238" y2="125" stroke="#4A5361" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="410" y1="125" x2="468" y2="125" stroke="#4A5361" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="640" y1="125" x2="698" y2="125" stroke="#4A5361" stroke-width="2" marker-end="url(#ar)"/>
+
+  <!-- failure callouts -->
+  <rect x="10" y="200" width="200" height="105" rx="8" fill="#F9E1DD" stroke="#B23A2E" stroke-width="2"/>
+  <text x="20" y="222" font-size="13" fill="#1F2530" font-weight="bold">✖ 失敗しうる</text>
+  <text x="20" y="243" font-size="12" fill="#1F2530">・404（期間外＝正常）</text>
+  <text x="20" y="262" font-size="12" fill="#1F2530">・400 / 5xx / 通信断</text>
+  <text x="20" y="281" font-size="12" fill="#1F2530">・CSVが不正 / 地点なし</text>
+  <line x1="95" y1="160" x2="95" y2="198" stroke="#B23A2E" stroke-width="2" stroke-dasharray="4 3"/>
+
+  <rect x="240" y="200" width="200" height="105" rx="8" fill="#FBF0CC" stroke="#A06A00" stroke-width="2"/>
+  <text x="250" y="222" font-size="13" fill="#1F2530" font-weight="bold">⚠ 古い値が残る</text>
+  <text x="250" y="243" font-size="12" fill="#1F2530">①が失敗しても②は</text>
+  <text x="250" y="262" font-size="12" fill="#1F2530">「昔のデータ」を返す</text>
+  <text x="250" y="281" font-size="12" fill="#1F2530">→ 鮮度チェックが必要</text>
+  <line x1="325" y1="160" x2="325" y2="198" stroke="#A06A00" stroke-width="2" stroke-dasharray="4 3"/>
+
+  <rect x="650" y="200" width="200" height="105" rx="8" fill="#F9E1DD" stroke="#B23A2E" stroke-width="2"/>
+  <text x="660" y="222" font-size="13" fill="#1F2530" font-weight="bold">✖ 失敗しうる</text>
+  <text x="660" y="243" font-size="12" fill="#1F2530">・Discord側の障害</text>
+  <text x="660" y="262" font-size="12" fill="#1F2530">・Webhook URL の誤り</text>
+  <text x="660" y="281" font-size="12" fill="#1F2530">・ネットワーク断</text>
+  <line x1="775" y1="160" x2="775" y2="198" stroke="#B23A2E" stroke-width="2" stroke-dasharray="4 3"/>
+
+  <text x="430" y="40" text-anchor="middle" font-size="14" fill="#1F2530">毎朝7時に1回動く（cron = 0 0 7 * * *）</text>
+</svg>
+<figcaption>赤＝例外で止まりうる場所／黄＝例外が出ないのに結果がおかしくなる場所（こちらの方が気づきにくい）</figcaption>
+</figure>
+
+<!-- ============ H1 ============ -->
+<h2 id="h1"><span class="step-num">①</span>失敗・異常を仕分ける（表は4行）</h2>
+
+<div class="concept"><span class="box-label">🟢 考え方</span>
+「例外が出た」ことと「異常だった」ことは別です。<strong>想定内の失敗</strong>（404＝観測期間外でデータが無いだけ）と、
+<strong>想定外の失敗</strong>（バグ・障害）を分けると、対応が決まります。</div>
+
+<div class="user-task"><span class="box-label">🖊️ あなたが埋める</span>
+次の表の空欄を、自分の言葉で埋めてみてください。
+<table>
+<tr><th>起きること</th><th>正常？</th><th>ログ</th><th>通知判定に進む？</th></tr>
+<tr><td>404（観測期間外＝データ無し）</td>
+  <td class="fill"><textarea data-save="r0c0" rows="2" placeholder="✏️ 入力"></textarea></td>
+  <td class="fill"><textarea data-save="r0c1" rows="2" placeholder="✏️ 入力"></textarea></td>
+  <td class="fill"><textarea data-save="r0c2" rows="2" placeholder="✏️ 入力"></textarea></td></tr>
+<tr><td>ingest のその他の失敗（5xx・通信・CSV不正・地点なし）</td>
+  <td class="fill"><textarea data-save="r1c0" rows="2" placeholder="✏️ 入力"></textarea></td>
+  <td class="fill"><textarea data-save="r1c1" rows="2" placeholder="✏️ 入力"></textarea></td>
+  <td class="fill"><textarea data-save="r1c2" rows="2" placeholder="✏️ 入力"></textarea></td></tr>
+<tr><td><code>send</code> の失敗</td>
+  <td class="fill"><textarea data-save="r2c0" rows="2" placeholder="✏️ 入力"></textarea></td>
+  <td class="fill"><textarea data-save="r2c1" rows="2" placeholder="✏️ 入力"></textarea></td>
+  <td class="fill">－</td></tr>
+<tr><td><strong>④ ingest は成功したが、今日のデータが無い</strong><br><span class="cap">（最新値が今日の0:00(日本時間)より前、またはDBが空。例外は出ない。ヒント⑧）</span></td>
+  <td class="fill"><textarea data-save="r3c0" rows="2" placeholder="✏️ 入力"></textarea></td>
+  <td class="fill"><textarea data-save="r3c1" rows="2" placeholder="✏️ 入力"></textarea></td>
+  <td class="fill"><textarea data-save="r3c2" rows="2" placeholder="✏️ 入力"></textarea></td></tr>
+</table>
+<p class="cap">表の行：①404／②ingestのその他の失敗／③<code>send</code> の失敗／<strong>④今日のデータが無い（追加）</strong>。④が、レビューで「表に1行足りない」と指摘した行です。</p>
+<p class="save-note"><span id="save-status">入力すると自動で保存されます（このブラウザ内）。</span>
+  <button type="button" class="reset-btn" id="table-clear">表をクリア</button></p></div>
+
+<div class="warning"><span class="box-label">🟡 セルフチェック</span>
+ガイド §6 に「全部握りつぶすと、本当の異常に気づけない」とあります。表の「ログ」列が<strong>全行「何もしない」</strong>になっていないか見てください。</div>
+
+<!-- ============ H2 ============ -->
+<h2 id="h2"><span class="step-num">②</span>何を <code>catch</code> するか</h2>
+<ul>
+  <li>ここで受けるのは、<code>現状決定.txt</code> で作る<span class="term" tabindex="0" data-tooltip="Exceptionを継承して自分で定義する例外クラス。HTTPという実装の都合ではなく『データがまだ無い』などドメインの言葉で名付ける">独自例外</span>だけで足りるか？</li>
+  <li><code>Exception</code> まで広げたくなるのは、どんな場面か？</li>
+  <li>広げたとき、①の表の<strong>2行目（想定外の失敗）が「正常」に見えてしまわない</strong>か？</li>
+</ul>
+<div class="tip"><span class="box-label">🟣 学習Tips</span>
+<code>catch</code> の型は「<strong>この失敗を自分は意味づけできる</strong>」と言える範囲だけにする、が基本です。意味づけできない失敗は、上位に任せる（投げる）方が安全です。</div>
+
+<!-- ============ H3 ============ -->
+<h2 id="h3"><span class="step-num">③</span><code>catch</code> した後、続けるか <code>return</code> するか</h2>
+<p>いちばん大きな設計判断です。</p>
+
+<div class="ab">
+  <div class="box implementation"><span class="box-label">🔵 A案：続行</span>
+    失敗してもDBの最新値で判定を続ける。
+    <ul><li>○ 昔の値でも通知できる場面がある</li>
+    <li>✖ <strong><span class="term" tabindex="0" data-tooltip="DBの最新値が『今日のデータ』か（measuredAt が今日か）を確かめること。古い値で通知を飛ばさないための確認">鮮度チェック</span>が必須</strong></li>
+    <li>✖ 「今日」の定義（<span class="term" tabindex="0" data-tooltip="タイムゾーン。LocalDate.now() はサーバーの地域設定に依存するので、日本時間に固定しないと日付がずれることがある">TZ</span>）も絡む</li></ul>
+  </div>
+  <div class="box implementation"><span class="box-label">🔵 B案：<code>return</code></span>
+    失敗したら通知せず終わる。
+    <ul><li>○ 単純。古い値の通知は出ない</li>
+    <li>○ 404（期間外）の日は何もしないで済む</li>
+    <li>✖ 「ingest成功だが今日の分だけ無い」ケースは残る</li></ul>
+  </div>
+</div>
+
+<div class="concept"><span class="box-label">🟢 私のおすすめ</span>
+まず <strong>B案</strong>で書く。ただし B案でも「ingest は成功したが、今日のデータがまだ無い」場合は残るので、<strong>鮮度チェックは別途</strong>必要です（ここは課題Jの対項目）。
+手がかり：<code>PollenMeasurement</code> の <code>measuredAt</code> は何型か／「今日」はどのタイムゾーンで決まるか。</div>
+
+<!-- ============ H4 ============ -->
+<h2 id="h4"><span class="step-num">④</span>握った例外を黙って捨てない</h2>
+<ul>
+  <li>ログはどのレベル（<code>info</code> / <code>warn</code> / <code>error</code>）で出すか。<strong>「404＝想定内」と「その他＝想定外」で変えるべき</strong>か。</li>
+  <li>例外オブジェクトごとログに渡すと何が残るか（<span class="term" tabindex="0" data-tooltip="例外が起きた時点の呼び出し経路の記録。どのメソッドのどの行から来たかが分かり、原因調査の最重要情報">スタックトレース</span>）。メッセージ文字列だけだとどうなるか。</li>
+</ul>
+<div class="tip"><span class="box-label">🟣 調べる手がかり</span>
+<span class="term" tabindex="0" data-tooltip="Javaで標準的に使われるログ用の窓口(ファサード)。Spring Boot では追加設定なしで使える">SLF4J</span> の <code>Logger</code> と、Spring Boot のログ出力。例外を渡す引数の位置に注目。</div>
+
+<!-- ============ H5 ============ -->
+<h2 id="h5"><span class="step-num">⑤</span><code>throws IOException</code> の意味</h2>
+<p><code>run()</code> を呼ぶのは <span class="term" tabindex="0" data-tooltip="@Scheduled を付けたメソッドを、指定時刻に呼び出すSpringの仕組み">Springのスケジューラ</span>だけで、受け取って対処する人はいません。</p>
+<ul>
+  <li>投げっぱなしでよいのか？ <code>run()</code> の中で片を付けるのか？</li>
+  <li>投げたら何が起きるのか？ → <code>scripts/e2e/run.sh</code> で<strong>実測</strong>できます。</li>
+</ul>
+<div class="warning"><span class="box-label">🟡 注意</span>
+私の理解では「ログに出て、次回の7時には動く」ですが、<strong>これは確認した事実ではありません</strong>。必ず実測してください（推測のまま設計に使わない）。</div>
+
+<!-- ============ H6 ============ -->
+<h2 id="h6"><span class="step-num">⑥</span>同じ判断を2か所に書いていないか</h2>
+<p><code>docs/現状決定.txt</code> の1行目は「404の意味づけは <strong>Service</strong> が決める」、19行目は「<code>IngestRunner</code> と <code>PollenNotificationScheduler</code> の<strong>呼び出し元</strong>で決める」。食い違いがあります。</p>
+<table>
+<tr><th>置き場所</th><th>考えること</th></tr>
+<tr><td>呼び出し元2か所（Runner と Scheduler）</td><td>同じ <code>catch</code> が2つ並ぶ。片方だけ直し忘れないか？</td></tr>
+<tr><td><code>ingest</code> の中（Service）で受けて結果を返す</td><td>戻り値で何を返す？ 呼び出し元はそれで何を分岐する？</td></tr>
+</table>
+<div class="tip"><span class="box-label">🟣 Phase 4への伏線</span>
+「翻訳（Client）」と「判断（Service）」を分ける考え方は、DDDの<strong>責務の分離</strong>そのものです。今ここで迷った経験が、Phase 4の設計で効きます。</div>
+
+<!-- ============ H7 ============ -->
+<h2 id="h7"><span class="step-num">⑦</span>ingest の「その他の失敗」で <code>send</code> まで届かせる</h2>
+<p>やりたいこと：ingest が 404 以外で失敗したとき、<strong>「取得失敗」を <code>send</code> で通知</strong>し、花粉の判定には進まない。<br>
+（「失敗しても古い値で花粉判定に進みたい」場合は別の話＝A案です。）</p>
+
+<div class="danger"><span class="box-label">🔴 今 <code>send</code> に届かない理由</span>
+<code>run()</code> の <code>catch</code> は <code>NotFound</code>（404）だけです。それ以外の例外はどの <code>catch</code> にも入らず、<strong><code>run()</code> の外へ飛び出す</strong>ので、<code>send</code> を呼ぶ行まで処理が来ません。</div>
+
+<h3>(a) ingest はどんな例外を投げうるか</h3>
+<ul>
+  <li>通信・HTTPエラー（Spring の <code>RestClientException</code> の仲間）</li>
+  <li>CSV が不正なとき（<code>NumberFormatException</code> など）</li>
+  <li>地点が無いとき（<code>IllegalStateException</code>）</li>
+  <li><code>parse</code> の <code>IOException</code>（<span class="term" tabindex="0" data-tooltip="呼び出し側が catch するか throws で宣言しないとコンパイルエラーになる例外。IOException など。run() の throws IOException はこのため">検査例外</span>）</li>
+</ul>
+<div class="user-task"><span class="box-label">🖊️ 調べる</span>
+これらを<strong>まとめて受けられる型</strong>はどれ？ 404 の <code>NotFound</code> は、どの型の子孫？ <span class="term" tabindex="0" data-tooltip="クラスの親子関係。子の例外は、親の型の catch でも捕まえられる">継承関係</span>を調べて書き出してみてください。
+<details><summary>答え合わせ（自分で調べてから開く）</summary>
+<pre><code>Exception
+ ├ IOException                      ← 検査例外（run() の throws に出ている）
+ └ RuntimeException
+    ├ IllegalStateException         ← 地点なし
+    ├ NumberFormatException など    ← CSV不正
+    └ RestClientException
+       └ RestClientResponseException
+          └ HttpStatusCodeException
+             └ HttpClientErrorException
+                └ NotFound          ← 404</code></pre>
+<p><code>RestClientException</code> だけでは <code>IllegalStateException</code> や <code>IOException</code> を受けられない点に注意。</p></details></div>
+
+<h3>(b) <code>catch</code> は複数並べられる（順番が大事）</h3>
+<table>
+<tr><th>ルール</th><th>意味</th></tr>
+<tr><td>上から順に調べる</td><td><strong>最初に合ったものだけ</strong>が実行される</td></tr>
+<tr><td>親の型を上に置く</td><td>子の型が到達不能になり<strong>コンパイルエラー</strong></td></tr>
+</table>
+<p>404 とその他を分けたい。<strong>どちらを上に置く</strong>？</p>
+
+<h3>(c) <code>catch</code> の中でも <code>send</code> は呼べる</h3>
+<p><code>catch</code> の中は普通のコードです。形（空欄はあなたが埋める）：</p>
+<pre><code>try {
+    ingest(...);
+} catch (／* 404の型 *／ e) {
+    // ？ ログ。後続へ進むか
+} catch (／* その他をまとめる型 *／ e) {
+    // ？ ログ → 失敗通知 → 後続へ進まない（どう抜ける？）
+}
+// ここから判定・通知（進ませたいのは成功時だけ）</code></pre>
+<div class="tip"><span class="box-label">🟣 手がかり</span>
+「後続へ進まない」には、メソッドを途中で終わらせる書き方があります。404 も「正常だが判定には進まない」でしたよね。</div>
+
+<h3>(d) 失敗通知の <code>send</code> も落ちうる</h3>
+<ul>
+  <li><code>catch</code> の中の <code>send</code> が失敗すると、<strong>元の失敗のログは残るか</strong>？</li>
+  <li><strong>どこを <code>try/catch</code> で囲む</strong>か？（例外の中でさらに例外が出る構造）</li>
+  <li>通知の呼び出しが2か所（通常通知・失敗通知）に増えるなら、<strong>重複をどう避ける</strong>か？ 部品に切り出す？</li>
+</ul>
+<div class="warning"><span class="box-label">🟡 先に決める</span>
+失敗通知のメッセージは、通常通知（「花粉は…」）と<strong>区別がつく</strong>文面か？ 受け取った人が「異常だ」と分かるか。</div>
+
+<!-- ============ H8 ============ -->
+<h2 id="h8"><span class="step-num">⑧</span>鮮度チェック（最新値が「今日」のものか）</h2>
+<p>ingest が<strong>例外なしで成功</strong>しても、DB の最新値が昨日のまま、ということがあります。<code>catch</code> では防げないので、<strong>最新値そのもの</strong>を見て判断します。</p>
+
+<div class="concept"><span class="box-label">🟢 決定済み（2026-11-07）</span>
+<ul>
+<li>定義：<code>measuredAt</code> の<strong>日付が今日</strong>（A案）</li>
+<li>比べ方：<strong>「日本時間の今日の0:00」を <code>Instant</code> にして、時刻で比べる</strong>（変換は1回だけ。行ごとに変換しない）</li>
+<li>置き場所：<strong><code>run()</code> の中</strong>に小さく書く（後で切り出す）</li>
+<li>未決：<strong>④の行の扱い</strong>（①の表）と、「今日のデータ無し」は<strong>観測期間外と同じ扱いにするか</strong>（下の(d)）</li>
+</ul></div>
+
+<div class="warning"><span class="box-label">🟡 こんなときに起きる</span>
+今日分の行がすべて欠測値（<code>-9999</code>）で除外された／API の更新が遅れていて今日の行がまだ無い／ヘッダ行だけが返った。<br>
+→ ingest は成功、最新値は昨日 → <strong>昨日の値で「今日の花粉」を通知してしまう</strong>（e2e の <code>no-data</code> や <code>past-high-latest-low</code> に近い状況）。</div>
+
+<h3>(a) 「今日のデータ」を何で定義するか</h3>
+<table>
+<tr><th>案</th><th>判定</th><th>長所</th><th>短所・注意</th></tr>
+<tr><td>A. 日付で判定</td><td><code>measuredAt</code> の<strong>日付</strong>が今日</td><td>意味が分かりやすい</td><td>「日付」にするには<strong>タイムゾーンが必須</strong>（下の落とし穴）</td></tr>
+<tr><td>B. 経過時間で判定</td><td>現在時刻との差が <strong>N 時間以内</strong></td><td>日付境界に悩まない</td><td>N をいくつにするか。7:00 の実行で最新が 5〜6時台なら何時間？</td></tr>
+</table>
+<div class="user-task"><span class="box-label">🖊️ 決める</span>
+A と B のどちらにするか、理由を一言で。A なら「今日」はどのタイムゾーンか。</div>
+
+<h3>(b) 落とし穴：<code>Instant</code> を日付にするとき</h3>
+<div class="danger"><span class="box-label">🔴 タイムゾーンの選び方を間違えると、2通りに壊れる</span>
+<code>measuredAt</code> は <code>Instant</code>（時刻の一点。タイムゾーンを持たない）で、DB も UTC 扱いです。毎朝 <strong>JST 7:00 ＝ UTC 前日の 22:00</strong> に動きます。<br>
+・<strong>混ぜる</strong>（行は UTC の日付、「今日」は JST の日付）→ 日付が1日ずれて、<strong>今日の行まで常に「古い」</strong>扱いになる。<br>
+・<strong>UTC にそろえる</strong> → 昨日の夜の行が <strong>「今日」として通ってしまう</strong>（下の表）。古いデータの通知を防ぐ、という目的が果たせません。</div>
+<p class="cap">例：2026-11-06 の朝 7:00 JST に実行（＝ UTC では 2026-11-05 22:00）</p>
+<table>
+<tr><th>行の観測時刻（JST）</th><th>UTC では</th><th>JST の日付で判定</th><th>UTC の日付で判定</th></tr>
+<tr><td>11/05 23:00（昨日の夜）</td><td>11/05 14:00</td><td class="ok">古い（正しい）</td><td class="ng">「今日」扱い ✖</td></tr>
+<tr><td>11/06 05:00（今朝）</td><td>11/05 20:00</td><td class="ok">今日（正しい）</td><td>「今日」扱い</td></tr>
+</table>
+<p class="cap">「今日」の基準は、データの意味（ポールンロボは日本時間）に合わせて決めます。</p>
+<div class="tip"><span class="box-label">🟣 手がかり</span>
+<code>Instant</code> から日付を取るには、<strong><span class="term" tabindex="0" data-tooltip="タイムゾーンを表すクラス。例: Asia/Tokyo。日付や時刻の変換にはこれが必要">ZoneId</span> を渡す変換</strong>が必要です。「今日」の側も <code>LocalDate.now()</code> ではなく、<strong>同じ <code>ZoneId</code> を渡す形</strong>にそろえます。<br>
+今のアプリにはタイムゾーンの指定がどこにもありません（実行環境の既定値に依存）。</div>
+
+<h3>(c) どこに置くか</h3>
+<table>
+<tr><th>置き場所</th><th>考えること</th></tr>
+<tr><td><code>Scheduler</code> の中（<code>run()</code>）</td><td>一番簡単。ただし判定が Scheduler に混ざる</td></tr>
+<tr><td><code>PollenMeasurement</code>（「今日の観測か？」を聞くメソッド）</td><td>観測値が自分で答える形。<code>ZoneId</code> や「今日」を<strong>引数で受ける</strong>とテストしやすい</td></tr>
+<tr><td><code>NotificationDecision</code></td><td>通知判定の一部と見るなら。引数が増える</td></tr>
+</table>
+<div class="tip"><span class="box-label">🟣 Phase 3・4への伏線</span>
+「今の時刻」を直接読む（<code>now()</code>）と、テストで日付を固定できません。<strong>「今日」を外から渡す</strong>か、<span class="term" tabindex="0" data-tooltip="java.time.Clock。『今』を返す部品。テストでは固定時刻の Clock に差し替えられる">Clock</span> を注入する、という設計の選択肢があります（今は渡す形で十分）。</div>
+
+<h3>(d) 今日のデータが無いとき、どうするか（①の表の④の行）</h3>
+<p>「古い」とは、<strong>ingest が成功したのに、最新値の <code>measuredAt</code> が「今日の0:00（日本時間）」より前</strong>（またはDBが空）のことです。答えは、①の表の④の行に書きます。</p>
+<pre><code>DB の中:   … 11/05 22:00  11/05 23:00 │ 11/06 0:00 ……… 7:00(実行)
+                          └最新値      ↑ 今日の始まり(日本時間)
+→ 最新値は今日の始まりより前 ＝ 「古い」（今日の分がまだ無い）</code></pre>
+
+<div class="warning"><span class="box-label">🟡 「今日のデータ無し ＝ 観測期間外」と言い切れるか</span>
+API仕様メモ（§4・§6）で確認済みの事実：
+<table>
+<tr><th>状況</th><th>APIの応答</th><th>今日の分</th></tr>
+<tr><td>観測期間外</td><td><strong>404</strong>（CSVそのものが返らない）</td><td>無い（<code>run()</code> の404の <code>catch</code> がすでに処理）</td></tr>
+<tr><td>期間内だが<strong>終日欠測</strong>の日（例：2026-08-20、24時間すべて <code>-9999</code>）</td><td><strong>200</strong>（CSVは返る）</td><td>全行が欠測として除外され、<strong>0件</strong></td></tr>
+<tr><td>期間内で更新が遅れている</td><td>200</td><td>未確認（起きうるかは分からない）</td></tr>
+</table>
+→ 期間外は<strong>404で別に検出済み</strong>です。④に来るのは「<strong>404ではないのに</strong>今日の分が無い」場合で、欠測日や更新遅れが含まれます。<strong>全部を「観測期間外」と同じ</strong>にすると、本当の異常（API側の不具合など）に気づけなくなります。</div>
+<ul>
+<li>「通知しない・花粉判定に進まない」は、404と<strong>同じ</strong>にできる。</li>
+<li>ログだけ<strong>文言とレベルを分ける</strong>案：404 は <code>info</code>「観測期間外」、④ は <code>warn</code>「今日のデータ無し（欠測または更新遅れの可能性）」。</li>
+<li>ログも区別せず、④を「観測期間外と同じ <code>info</code>」にするのも、割り切りとしてはあり得ます。ただし欠測・遅れが記録に残りません。</li>
+<li>「今日のデータがまだ無い」ことを<strong>失敗通知で知らせたい</strong>か、ログだけで良いか。</li>
+<li>⑦の失敗通知と<strong>文面を分けるか</strong>（取得の失敗 と データが古い は原因が違う）。</li>
+</ul>
+
+<h3>(e) 同時に決まる「TZ」</h3>
+<p><code>@Scheduled(cron = "0 0 7 * * *")</code> の「7時」も、<strong>どのタイムゾーンの7時か</strong>は実行環境の既定値に依存しています。<code>@Scheduled</code> には <code>zone</code> を指定する属性があります。(b) の <code>ZoneId</code> と<strong>同じ地域</strong>にそろえてください。</p>
+
+<h3>(f) やること（書く順番）</h3>
+<div class="concept"><span class="box-label">🟢 現状（2026-11-15 時点、コードから読み取れること）</span>
+<ul>
+<li>✅ <code>@Scheduled</code> に <code>zone</code> が指定され、<code>ZONE_ID = "Asia/Tokyo"</code> の定数もある（(e)）</li>
+<li>✅ <code>nowDate</code> を作る <code>LocalDate.now(zoneId)</code> にタイムゾーンが渡っている（手順1）</li>
+<li>✅ 鮮度チェックが実装済み（手順2〜4）。コンパイルも通過。コミット済み（b3a89b3）</li>
+<li>⬜ e2e の追従（下の(g)）は Claude の作業として未実施。<code>docs/roadmap.md</code> に記載</li>
+</ul></div>
+
+<ol>
+<li><strong><code>nowDate</code> の「今日」にもタイムゾーンを渡す。</strong><br>
+  いまの <code>LocalDate.now()</code> は実行環境の既定値に依存します。サーバーが UTC のとき、JST 7:00 は UTC では<strong>前日の 22:00</strong> なので、<strong>API に「昨日」の日付を送ってしまいます</strong>。<br>
+  <span class="cap">手がかり：<code>LocalDate.now(ZoneId)</code> と、文字列から <code>ZoneId</code> を作る <code>ZoneId.of(String)</code>。</span></li>
+<li><strong>「今日の0:00（日本時間）」を <code>Instant</code> にして、<code>run()</code> の先頭付近で<u>1回だけ</u>作る。</strong><br>
+  <span class="cap">手がかり：<code>atStartOfDay(ZoneId)</code> → <code>toInstant()</code>。1の「今日」と<strong>同じ <code>ZoneId</code></strong> から作ると、ずれません。</span></li>
+<li><strong>最新値を取った後、「最新値が無い」と「最新値が今日の0:00より前」を<u>同じ分岐</u>にまとめ、ログを出して <code>return</code> する。</strong><br>
+  ・ログは <code>info</code>（正常扱い）。ただし<strong>文言は404（観測期間外）と変える</strong>（後から区別できるように）。<br>
+  ・いまは最新値が無いとき<strong>何もログを出さずに終わります</strong>。ここも同時に直せます。<br>
+  <span class="cap">手がかり：<code>Optional</code> の空判定と、<code>Instant</code> の前後比較（<code>isBefore</code>）。</span></li>
+<li><strong>花粉の判定と通知は、「今日のデータがある」ときだけ実行される形にする。</strong><br>
+  <span class="cap">手がかり：3 で <code>return</code> するなら、残りの処理は <code>if</code> の入れ子から外せます（任意の整理）。</span></li>
+<li><strong>コンパイルして、動作を確認する。</strong>確認は、私が e2e を直した後に実行します（下の(g)）。</li>
+</ol>
+
+<div class="tip"><span class="box-label">🟣 詰まったら</span>
+最低1時間は自分で試してから、どの手順で詰まったかを伝えてください（手順の番号で十分です）。時間がかかりすぎる場合は、そう言ってもらえれば、答えを出します。</div>
+
+<h3>(g) 実装後に私がやること</h3>
+<div class="warning"><span class="box-label">🟡 e2e の更新は私が行います</span>
+e2e の CSV は日付が <strong>2026-03-01 固定</strong>です。鮮度チェックを入れると、既存の通知シナリオが全部「今日のデータ無し」扱いになり、<strong>期待どおり FAIL します</strong>。実装後に、次のことを私が行います。
+<ol>
+<li><code>run()</code> の Javadoc を、現状に合わせて直す。</li>
+<li>e2e の CSV を<strong>「今日の日付（日本時間）」で生成する</strong>ように直す。</li>
+<li>新しいシナリオ「<strong>今日のデータ無し</strong>」（通知0件・<code>info</code> ログ・<code>error</code> ログ0・DB には昨日分あり）を追加する。</li>
+<li>e2e を全体実行し、「シナリオ／期待／実測」の表で結果を報告する。</li>
+</ol></div>
+
+<!-- ============ check ============ -->
+<h2 id="check">理解度チェック</h2>
+<details><summary>Q1. 空の <code>catch</code> が危険な理由は？</summary>
+<p>失敗が起きたことが記録にも画面にも残らず、原因調査ができない。さらに処理が「成功したかのように」続き、古い値で通知する等の二次被害が出る。</p></details>
+<details><summary>Q2. <code>HttpClientErrorException</code> を丸ごと捕まえると、なぜ「404だけ」の方針に反する？</summary>
+<p>4xx 全体を捕まえるため、400（呼び出し側のバグ）や 401/403 まで同じ扱いになるから。</p></details>
+<details><summary>Q3. 例外が出ていないのに結果がおかしくなる場所は図のどこ？</summary>
+<p>②（最新値取得）。①が失敗しても、DBに昔の値があれば例外なしで返る。だから鮮度チェックが要る。</p></details>
+<details><summary>Q4. A案とB案の最大の違いは？</summary>
+<p>失敗後に判定を続けるか。続けるなら「その値は今日のものか」を保証する仕組み（鮮度チェック）が必要になる。</p></details>
+
+<!-- ============ next ============ -->
+<h2 id="next">次にやること（チェックリスト）</h2>
+<p>実装はあなたが書きます。詰まったら最低1時間は自分で試してから、ヒントを求めてください。</p>
+<ul class="checklist">
+  <li>①の表を埋めた（404／その他／send／今日のデータ無し の4行）</li>
+  <li>③で A案・B案のどちらにするか、理由を一言で書いた</li>
+  <li>⑥で <code>catch</code> を置く場所（呼び出し元 or Service）を決めた</li>
+  <li><code>fetchRawCsv</code> の404翻訳を書き、コンパイルが通った</li>
+  <li><code>run()</code> の空 <code>catch</code> をなくし、ログを出すようにした</li>
+  <li><code>send</code> 失敗時の扱いを決めて書いた</li>
+  <li>⑤の「投げっぱなしだとどうなるか」を <code>scripts/e2e/run.sh</code> で実測した</li>
+  <li>鮮度チェック（<code>measuredAt</code> が今日か）を入れた</li>
+  <li>⑦(a) ingest が投げる例外の継承関係を調べ、「その他」をまとめる型を決めた</li>
+  <li>⑦(b) <code>catch</code> の順番（404 が先／その他が後）を決め、コンパイルが通った</li>
+  <li>⑦(c) 「その他の失敗」で失敗通知を <code>send</code> し、後続（花粉判定）へ進まないようにした</li>
+  <li>⑦(d) 失敗通知の <code>send</code> が落ちても、元の失敗のログが残るようにした</li>
+  <li>⑧(a) 「今日のデータ」の定義（日付 or 経過時間）と、使うタイムゾーンを決めた</li>
+  <li>⑧(b) UTC のまま日付にするとずれる理由を、自分の言葉で説明できる</li>
+  <li>⑧(c) 鮮度チェックを置く場所を決め、<code>run()</code> から使うようにした</li>
+  <li>⑧(d) ①の表の④の行（今日のデータ無し）を埋め、ログ／通知の扱いを実装した</li>
+  <li>⑧(e) <code>@Scheduled</code> の <code>zone</code> を、鮮度チェックのタイムゾーンとそろえた</li>
+  <li>⑧(f-1) <code>nowDate</code> を作る <code>LocalDate.now()</code> に、タイムゾーンを渡した</li>
+  <li>⑧(f-2) 「今日の0:00（日本時間）」を <code>Instant</code> にして、<code>run()</code> の先頭付近で1回だけ作った</li>
+  <li>⑧(f-3) 「最新値が無い」「今日の0:00より前」を同じ分岐にし、<code>info</code> ログ（404とは別の文言）＋ <code>return</code> にした</li>
+  <li>⑧(f-4) 判定・通知が、「今日のデータがある」ときだけ実行される形になった</li>
+  <li>⑧(f-5) コンパイルが通った</li>
+</ul>
+
+<h2>更新履歴</h2>
+<ul><li>2026-11-03：新規作成（チャットで出したヒントをHTML化）</li>
+<li>2026-11-03：ヒント⑦（ingest の「その他の失敗」で <code>send</code> まで届かせる）とチェックリスト4項目を追記</li>
+<li>2026-11-06：ヒント⑧（鮮度チェック。UTC/JST の落とし穴、置き場所、TZ）とチェックリスト5項目を追記</li>
+<li>2026-11-07：①の表に④の行「今日のデータが無い」を追加（入力欄つき）。⑧に決定事項（A案・時刻比較・<code>run()</code> 内）と、「今日のデータ無し ≠ 観測期間外」の根拠（404／終日欠測）を追記。⑧(d) の重複する表を削除</li>
+<li>2026-11-08：①の表④の行は「正常・ログを出す・判定に進まない」で確定。⑧に「(f) やること（書く順番 5 手順）」と「(g) 実装後に私がやること」を追記。チェックリストに5項目を追加（既存項目の保存状態は維持）</li></ul>
+
+<p style="text-align:center; color:#5A6472; font-size:0.9em;">Phase 2 課題J：run() のエラー処理ヒント ／ 2026-11-03</p>
+
+<script>
+(function () {
+  const PAGE_KEY = 'pollen-notify:phase2-j-run-error-hints';
+
+  function nearestSectionId(el) {
+    let n = el;
+    while (n) {
+      let p = n.previousElementSibling;
+      while (p) {
+        if (/^H[1-6]$/.test(p.tagName) && p.id) return p.id;
+        p = p.previousElementSibling;
+      }
+      if (n.id) return n.id;
+      n = n.parentElement;
+    }
+    return 'root';
+  }
+
+  function setup(ul, idx) {
+    const sectionKey = nearestSectionId(ul);
+    const items = Array.from(ul.children).filter(c => c.tagName === 'LI');
+
+    items.forEach((li, i) => {
+      if (li.querySelector(':scope > input[type="checkbox"]')) return;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.id = `${PAGE_KEY}:${sectionKey}:${idx}:${i}`;
+      const body = document.createElement('span');
+      body.className = 'check-body';
+      while (li.firstChild) body.appendChild(li.firstChild);
+      li.appendChild(cb);
+      li.appendChild(body);
+      if (localStorage.getItem(cb.id) === '1') { cb.checked = true; li.classList.add('done'); }
+      cb.addEventListener('change', () => {
+        li.classList.toggle('done', cb.checked);
+        localStorage.setItem(cb.id, cb.checked ? '1' : '0');
+        update();
+      });
+    });
+
+    const wrap = document.createElement('div');
+    wrap.innerHTML =
+      '<div class="progress-label"><span class="progress-text"></span></div>' +
+      '<div class="progress-bar"><div class="progress-fill"></div></div>' +
+      '<div class="checklist-controls"><button type="button" class="reset-btn">リセット</button></div>';
+    ul.parentNode.insertBefore(wrap, ul);
+
+    function update() {
+      const total = items.length;
+      const done = items.filter(li => li.classList.contains('done')).length;
+      wrap.querySelector('.progress-text').textContent =
+        `${done} / ${total} 完了` + (done === total && total > 0 ? ' 🎉' : '');
+      wrap.querySelector('.progress-fill').style.width = (total ? (done / total * 100) : 0) + '%';
+    }
+
+    wrap.querySelector('.reset-btn').addEventListener('click', () => {
+      if (!confirm('このチェックリストの状態をリセットしますか？')) return;
+      items.forEach(li => {
+        const cb = li.querySelector(':scope > input[type="checkbox"]');
+        if (cb) { cb.checked = false; li.classList.remove('done'); localStorage.removeItem(cb.id); }
+      });
+      update();
+    });
+    update();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('ul.checklist').forEach((ul, i) => setup(ul, i));
+  });
+})();
+
+/* ①の表：入力を localStorage に自動保存し、再度開いたときに復元する */
+(function () {
+  const PAGE_KEY = 'pollen-notify:phase2-j-run-error-hints';
+  const keyOf = el => `${PAGE_KEY}:h1-table:${el.dataset.save}`;
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const fields = Array.from(document.querySelectorAll('textarea[data-save]'));
+    const status = document.getElementById('save-status');
+    let timer = null;
+
+    fields.forEach(el => {
+      const saved = localStorage.getItem(keyOf(el));
+      if (saved !== null) el.value = saved;
+      el.addEventListener('input', () => {
+        localStorage.setItem(keyOf(el), el.value);
+        status.textContent = '保存しました ✔';
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          status.textContent = '入力すると自動で保存されます（このブラウザ内）。';
+        }, 1500);
+      });
+    });
+
+    document.getElementById('table-clear').addEventListener('click', () => {
+      if (!confirm('①の表の入力内容をすべて消しますか？')) return;
+      fields.forEach(el => { el.value = ''; localStorage.removeItem(keyOf(el)); });
+      status.textContent = '消去しました。';
+    });
+  });
+})();
+</script>
+</body>
+</html>

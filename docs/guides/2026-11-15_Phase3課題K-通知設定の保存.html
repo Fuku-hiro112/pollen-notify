@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 3 課題K：通知設定を DB に保存する</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { background-color: #FBFAF7; color: #1F2530; }
+  body { font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+         max-width: 900px; margin: 0 auto; padding: 2rem; line-height: 1.8; font-size: 16px; }
+  h1 { border-bottom: 3px solid #1F6B4A; padding-bottom: 0.5rem; font-size: 1.7rem; }
+  h2 { border-left: 5px solid #1F6B4A; padding-left: 0.6rem; margin-top: 2.6rem; font-size: 1.3rem; }
+  h3 { margin-top: 1.6rem; font-size: 1.1rem; }
+  a { color: #1D4F91; }
+  .lead { color: #4A5361; }
+  .step-num { display: inline-block; background: #B23A2E; color: #FFFFFF; border-radius: 50%;
+              width: 1.9rem; height: 1.9rem; line-height: 1.9rem; text-align: center; margin-right: 0.5rem; font-size: 1rem; }
+
+  /* tooltip */
+  .term { border-bottom: 1px dotted #1D4F91; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tooltip); position: absolute; left: 0; top: 1.7em; z-index: 10;
+    width: max-content; max-width: 320px; white-space: normal;
+    background: #1F2530; color: #F5F6F8; padding: 0.5rem 0.7rem; border-radius: 6px;
+    font-size: 0.88rem; line-height: 1.5; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  }
+
+  /* 色分けボックス: 背景は淡色、文字は濃色で固定 */
+  .box { padding: 0.9rem 1.1rem; margin: 1rem 0; border-radius: 6px; border-left: 5px solid; color: #1F2530; }
+  .box > :first-child { margin-top: 0; } .box > :last-child { margin-bottom: 0; }
+  .box-label { font-weight: bold; display: block; margin-bottom: 0.3rem; }
+  .concept        { background: #E7F4EC; border-color: #1F6B4A; }
+  .implementation { background: #E6EFFA; border-color: #1D4F91; }
+  .warning        { background: #FBF0CC; border-color: #A06A00; }
+  .danger         { background: #F9E1DD; border-color: #B23A2E; }
+  .tip            { background: #EDE8F8; border-color: #5B3FA8; }
+  .user-task      { background: #FFFFFF; border: 2px dashed #1F6B4A; border-left-width: 5px; }
+
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; background: #FFFFFF; }
+  th, td { border: 1px solid #C9CEC4; padding: 0.5rem 0.8rem; text-align: left; vertical-align: top; }
+  th { background: #EEF0EA; }
+  td.fill { background: #FFFBEA; color: #1F2530; padding: 0.3rem; }
+  td.fill textarea { width: 100%; box-sizing: border-box; min-height: 3.2rem; resize: vertical;
+                     font: inherit; font-size: 0.92rem; line-height: 1.5; padding: 0.3rem 0.4rem;
+                     background: #FFFFFF; color: #1F2530; border: 1px solid #9AA09A; border-radius: 4px; }
+  td.fill textarea:focus { outline: 2px solid #1D4F91; border-color: #1D4F91; }
+  td.fill textarea::placeholder { color: #6A7380; }
+  .save-note { color: #4A5361; font-size: 0.9rem; margin-bottom: 0; }
+  td.ok { background: #E7F4EC; } td.ng { background: #F9E1DD; }
+  .cap { color: #4A5361; font-size: 0.9rem; }
+  code { background: #EEF0EA; color: #1F2530; padding: 0.1rem 0.4rem; border-radius: 3px; font-size: 0.9em; }
+  pre { background: #F1F3EE; color: #1F2530; border: 1px solid #D8DCD4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: transparent; padding: 0; }
+  .ln { color: #6A7380; user-select: none; }
+  .hl { background: #F9E1DD; }
+
+  .toc { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.8rem 1.5rem; border-radius: 6px; }
+  .toc ol { margin: 0.3rem 0; }
+  .diagram { margin: 1.5rem 0; text-align: center; background: #FFFFFF; border: 1px solid #D8DCD4; border-radius: 6px; padding: 0.5rem; }
+  .diagram svg { max-width: 100%; height: auto; }
+  .diagram figcaption { color: #4A5361; font-size: 0.9rem; }
+
+  details { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.7rem 1rem; border-radius: 6px; margin: 0.5rem 0; }
+  summary { cursor: pointer; font-weight: bold; }
+  .ab { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 700px) { .ab { grid-template-columns: 1fr; } body { padding: 1rem; } }
+
+  /* checklist */
+  ul.checklist { list-style: none; padding-left: 0; }
+  ul.checklist li { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.35rem 0; }
+  ul.checklist input[type=checkbox] { margin-top: 0.45rem; width: 1.1rem; height: 1.1rem; flex: none; }
+  ul.checklist li.done .check-body { text-decoration: line-through; color: #5A6472; }
+  .progress-bar { background: #DDE0D8; border-radius: 99px; height: 10px; overflow: hidden; }
+  .progress-fill { background: #1F6B4A; height: 100%; width: 0; transition: width .2s; }
+  .progress-label { font-weight: bold; margin: 0.5rem 0 0.3rem; }
+  .reset-btn { margin: 0.4rem 0; background: #FFFFFF; color: #1F2530; border: 1px solid #9AA09A; border-radius: 4px; padding: 0.2rem 0.7rem; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<h1>Phase 3 課題K：通知設定を DB に保存する</h1>
+<p class="lead">対象：Flyway の V3 マイグレーション ／ 通知設定の Entity ／ Repository　／ 作成日 2026-11-15<br>
+このページは <strong>答えではなくヒント</strong>です。コードは書いていません。書くのはあなたです（<span class="term" tabindex="0" data-tooltip="このプロジェクトは学習が第一目的。Claudeは実装を代行せず、設計相談・レビュー・ヒント出しに徹する約束">メンター方針</span>）。</p>
+
+<nav class="toc">
+<strong>目次</strong>
+<ol>
+  <li><a href="#now">今のコードと、この課題の位置づけ</a></li>
+  <li><a href="#design">設計の判断（あなたが決める）</a></li>
+  <li><a href="#steps">進め方（書く順番）</a></li>
+  <li><a href="#pitfalls">ハマりやすい所</a></li>
+  <li><a href="#after">実装後に私（Claude）がやること</a></li>
+  <li><a href="#check">理解度チェック</a></li>
+  <li><a href="#next">次にやること（チェックリスト）</a></li>
+</ol>
+</nav>
+
+<!-- ============ 1 ============ -->
+<h2 id="now">1. 今のコードと、この課題の位置づけ</h2>
+
+<div class="concept"><span class="box-label">🟢 たとえ話：注文票を棚にしまう</span>
+いまのアプリは、お店（コード）が「いつも同じ注文」を勝手に出しているようなものです。「花粉が<strong>やや多い</strong>以上なら通知」「地点は <strong>27123</strong>」という注文が、コードに<strong>直接書き込まれて</strong>います。<br>
+Phase 3 では、この注文を<strong>注文票（通知設定）</strong>として紙に書き、<strong>棚（データベース）</strong>にしまい、お店は棚の注文票を見て動くようにします。<br>
+この課題Kでやるのは、<strong>「棚を作って、注文票をしまえるようにする」ところまで</strong>です。注文票を書き換えるボタン（API）や、お店が注文票を読むようにする変更は、次以降の課題です。</div>
+
+<p>コードを読んで確認できた事実です（推測は含みません）。</p>
+<table>
+<tr><th>どこ</th><th>今の状態</th><th>この課題との関係</th></tr>
+<tr><td><code>NotificationDecision</code></td><td>しきい値が <code>NOTIFY_FROM_LEVEL = PollenLevel.SLIGHTLY_MANY</code> という定数で<strong>固定</strong></td><td>この値を「設定」としてDBに持てるようにする（読む側の変更は課題N）</td></tr>
+<tr><td><code>PollenNotificationScheduler</code></td><td>対象地点が <code>CITY_CODE = "27123"</code> で<strong>固定</strong></td><td>これも設定として持てるようにする（読む側の変更は課題N）</td></tr>
+<tr><td><code>application.yml</code></td><td><code>ddl-auto: validate</code>（JPA は表を<strong>作らず、検証だけ</strong>）。表は Flyway が作る</td><td>表は <strong>SQL（マイグレーション）で作る</strong>。Entity は、その表に<strong>合わせて書く</strong></td></tr>
+<tr><td><code>db/migration/</code></td><td><code>V1__init.sql</code>（観測地点・観測値の表）と <code>V2__seed_observation_points.sql</code>（27123 を登録）がある</td><td>今回は <strong>V3</strong> を追加する</td></tr>
+<tr><td>Entity の書き方（見本）</td><td><code>ObservationPoint</code> と <code>PollenMeasurement</code>。引数なしコンストラクタは <code>protected</code>、観測値は <code>@ManyToOne(fetch = LAZY)</code> で観測地点を参照し、<code>@PrePersist</code> で作成日時を入れている</td><td>新しい Entity も同じ作法にそろえる</td></tr>
+</table>
+
+<h3>Phase 3 の地図（この課題の位置）</h3>
+<table>
+<tr><th>課題</th><th>内容</th><th>状態</th></tr>
+<tr><td><strong>K</strong></td><td>通知設定を DB に保存する（<strong>いまここ</strong>）</td><td>進行中</td></tr>
+<tr><td>L</td><td>テスト入門（<code>PollenLevel</code> / <code>NotificationDecision</code> の単体テスト）</td><td>未着手</td></tr>
+<tr><td>M</td><td>設定の取得・更新 REST API</td><td>未着手</td></tr>
+<tr><td>N</td><td>設定を通知判定に反映する</td><td>未着手</td></tr>
+<tr><td>O</td><td>認証</td><td>未着手</td></tr>
+</table>
+<p class="cap">一覧は <code>docs/roadmap.md</code> にあります。課題Kが終わったら、私が次（L）のガイドを作ります。</p>
+
+<div class="warning"><span class="box-label">🟡 この課題でやらないこと</span>
+・REST API（M）／・通知判定が設定を読むように変える（N）／・テスト（L）／・認証（O）。<br>
+「動く貧弱なもの」を、まず作ります。ここで作り込みすぎないでください。</div>
+
+<!-- ============ 2 ============ -->
+<h2 id="design">2. 設計の判断（あなたが決める）</h2>
+<p>書き始める前に、次の4つを決めて、表に書いてください。どれも<strong>あとから変えられますが、変えるにはマイグレーションの追加が必要</strong>になります。</p>
+
+<h3>① 「誰の」設定か</h3>
+<table>
+<tr><th>案</th><th>中身</th><th>良い点</th><th>気になる点</th></tr>
+<tr><td>A</td><td><code>users</code> 表を作り、設定が <code>user_id</code> で紐づく</td><td>本物のユーザー管理に最も近い</td><td>表が2つになり、課題Kが重くなる。ユーザーの作り方（登録API）が未定</td></tr>
+<tr><td>B</td><td>ユーザーの概念を持たず、設定は<strong>全体で1行</strong></td><td>最も小さく始められる</td><td>後でユーザーごとにするとき、<strong>列の追加と既存データの移行</strong>が要る</td></tr>
+<tr><td>C</td><td><code>users</code> 表は作らず、設定に <code>user_id</code> の<strong>列だけ</strong>持つ（今は固定の値を入れる）</td><td>小さく始めつつ、後でユーザーごとにする余地が残る</td><td>「存在しないユーザーのID」を弾く仕組みはまだ無い</td></tr>
+</table>
+<table>
+<tr><th style="width:25%">あなたの選択と理由（一言）</th><td class="fill"><textarea data-save="design-1" placeholder="例：C。理由は…"></textarea></td></tr>
+</table>
+
+<h3>② しきい値（「やや多い以上」など）をどう持つか</h3>
+<table>
+<tr><th>案</th><th>DBに入る値</th><th>気になる点</th></tr>
+<tr><td>A</td><td><code>PollenLevel</code> の<strong>名前</strong>（文字列。<code>"SLIGHTLY_MANY"</code> など）</td><td>読めば意味が分かる。enum の<strong>名前を変える</strong>とデータが壊れる</td></tr>
+<tr><td>B</td><td><code>PollenLevel</code> の<strong>順番の番号</strong>（0, 1, 2, 3）</td><td>enum の<strong>並び順を変える</strong>だけで、意味が静かにずれる（課題Lで守る「<code>compareTo</code> が宣言順に依存」と同じ根っこ）</td></tr>
+<tr><td>C</td><td>花粉の<strong>個数</strong>（例：10）</td><td>レベルの区切り（10/30/50）が変わったとき、保存済みの値の意味がずれる</td></tr>
+</table>
+<table>
+<tr><th style="width:25%">あなたの選択と理由（一言）</th><td class="fill"><textarea data-save="design-2" placeholder="例：A。理由は…"></textarea></td></tr>
+</table>
+<p class="cap">手がかり：JPA で enum を列に保存するときの <code>@Enumerated</code> と、<code>EnumType.STRING</code> / <code>EnumType.ORDINAL</code> の違い。</p>
+
+<h3>③ 対象地点をどう持つか</h3>
+<table>
+<tr><th>案</th><th>中身</th><th>気になる点</th></tr>
+<tr><td>A</td><td><code>observation_points</code> への<strong>外部キー</strong>（<code>observation_point_id</code>）</td><td>存在しない地点を DB が弾いてくれる。<code>pollen_measurements</code> も同じ方式（V1 で確認できます）</td></tr>
+<tr><td>B</td><td>citycode の<strong>文字列</strong>（<code>"27123"</code>）をそのまま持つ</td><td>簡単だが、地点マスタとのつながりが DB で守られない</td></tr>
+</table>
+<table>
+<tr><th style="width:25%">あなたの選択と理由（一言）</th><td class="fill"><textarea data-save="design-3" placeholder="例：A。理由は…"></textarea></td></tr>
+</table>
+
+<h3>④ 「通知する時間帯」を、今回の表に入れるか</h3>
+<p>通知設定の用語には「時間帯」も含まれています（<code>CLAUDE.md</code> のドメイン用語集）。ただし今は毎朝7時の1回だけで、時間帯を使う場面がまだありません。<strong>使う場面が無い列は、いま足さない</strong>のが「動く最小実装」の考え方です。足したくなったら、そのとき V4 で足せます。</p>
+<table>
+<tr><th style="width:25%">あなたの選択と理由（一言）</th><td class="fill"><textarea data-save="design-4" placeholder="例：入れない。理由は…"></textarea></td></tr>
+</table>
+<p class="save-note">入力した内容は、このブラウザに自動保存されます。</p>
+
+<!-- ============ 3 ============ -->
+<h2 id="steps">3. 進め方（書く順番）</h2>
+<p>順番には理由があります。<strong>表（SQL）を先に作り、Entity をその表に合わせる</strong>順です。このプロジェクトでは、表を作るのは Flyway で、JPA は<strong>合っているかを検証するだけ</strong>だからです。</p>
+
+<ol>
+<li><strong>設計判断①〜④を、上の表に書く。</strong></li>
+<li><strong>Flyway の V3 マイグレーションを書く。</strong><br>
+  <span class="cap">手がかり：ファイル名は <code>V3__説明.sql</code>（<strong>アンダースコアが2つ</strong>）。置き場所は <code>src/main/resources/db/migration/</code>。書き方は <code>V1__init.sql</code> が見本です（主キー、<code>TIMESTAMPTZ</code>、外部キー、<code>created_at</code> / <code>updated_at</code>）。<br>
+  表の名前は <code>notification_preferences</code> にしてください（ドメイン用語集の「通知設定 Notification Preference」に対応）。</span></li>
+<li><strong>（任意）最初の1行を入れる。</strong>今の挙動（地点27123・やや多い以上）を、そのまま設定として引き継ぐ1行を、V2 の seed と同じ要領で入れると、課題Nのとき「設定が1行も無い」状態を避けられます。<br>
+  <span class="cap">手がかり：<code>V2__seed_observation_points.sql</code> の <code>INSERT</code>。地点の主キー（id）は固定の数字ではなく、<code>external_id</code> で探して入れる書き方があります（<code>INSERT … SELECT</code>）。</span></li>
+<li><strong>Entity を書く。</strong><br>
+  <span class="cap">手がかり：見本は <code>ObservationPoint</code>（主キーと <code>@SequenceGenerator</code>）と <code>PollenMeasurement</code>（<code>@ManyToOne</code>、<code>@PrePersist</code>、<code>static of()</code>）。列名・型・NULLの可否は、<strong>V3 の SQL とそろえる</strong>こと。</span></li>
+<li><strong>Repository を書く。</strong><br>
+  <span class="cap">手がかり：<code>JpaRepository</code> を継承するだけで保存・取得は使えます。「設定を1件取る」メソッドが要るかは、判断①の選択次第です。メソッド名がそのままSQLになる仕組みは <code>references/2026-06-03_派生クエリの仕組み.html</code>。</span></li>
+<li><strong>コンパイルして、起動して確認する。</strong><br>
+  <span class="cap">手がかり：<code>docker compose up -d</code> で DB を起動 → <code>./gradlew bootRun</code>。確認するのは、(a) ログに Flyway が V3 を適用した記録が出る、(b) Hibernate の検証で落ちずに起動する、(c) DBの中に表ができている（<code>docker exec</code> で <code>psql</code> に入るか、IntelliJ のデータベース画面）。</span></li>
+</ol>
+
+<div class="tip"><span class="box-label">🟣 詰まったら</span>
+最低1時間は自分で試してから、どの手順で詰まったかを伝えてください（手順の番号で十分です）。時間がかかりすぎる場合は、そう言ってもらえれば、答えを出します。</div>
+
+<!-- ============ 4 ============ -->
+<h2 id="pitfalls">4. ハマりやすい所</h2>
+
+<div class="danger"><span class="box-label">🔴 起動時に落ちる：「表と Entity がずれている」</span>
+<code>ddl-auto: validate</code> なので、Entity の列名・型が表とずれていると、アプリが<strong>起動時に</strong>止まります。メッセージには <code>Schema-validation: …</code> と、どの表のどの列かが出ます。<strong>メッセージを読めば直す場所が分かる</strong>ので、落ち着いて読んでください。</div>
+
+<div class="danger"><span class="box-label">🔴 V3 を一度動かしたあとで書き換えない</span>
+Flyway は、適用済みのマイグレーションの<strong>中身が変わっていないか</strong>を毎回チェックします（チェックサム）。一度動かした V3 を書き換えると、起動時に「適用済みのものと違う」と止まります。<br>
+間違えたときの選択肢は2つです：<strong>(1) ローカルのDBを作り直す</strong>（これは開発用DBなので可能。ただし、取り込み済みの観測値も消える点に注意）／<strong>(2) V4 を足して直す</strong>。どちらがよいか、調べて決めてください。</div>
+
+<div class="warning"><span class="box-label">🟡 作成日時の列に値が入らない</span>
+Entity の <code>createdAt</code> は NULL 不可（<code>nullable=false</code>）にしたとき、値を入れる仕組みが無いと、保存で失敗します。Phase 1 で <code>PollenMeasurement</code> に <code>@PrePersist</code> を付けたときと同じ話です。<code>updatedAt</code> も、更新のたびに誰が値を入れるのかを考えてください。</div>
+
+<div class="warning"><span class="box-label">🟡 enum を番号で保存しない</span>
+判断②で、番号（ORDINAL）で保存すると、<code>PollenLevel</code> の並びを入れ替えただけで、保存済みの設定の意味が<strong>エラーも出ずに</strong>変わります。気づきにくいので、選ぶ前に上の表を読み返してください。</div>
+
+<!-- ============ 5 ============ -->
+<h2 id="after">5. 実装後に私（Claude）がやること</h2>
+<div class="implementation"><span class="box-label">🔵 e2e での確認</span>
+実装が終わったら、私が隔離e2e（<code>scripts/e2e/run.sh</code>）を実行します。<strong>空の検証用DBに V1〜V3 が最初から全部適用されて起動できるか</strong>を確かめるためです（あなたの開発DBでは、V3 だけが追加で適用されるので、条件が違います）。結果は「シナリオ／期待／実測」の表で報告します。実Discordと開発DBには触れません。</div>
+
+<!-- ============ check ============ -->
+<h2 id="check">理解度チェック</h2>
+<details><summary>Q1. このプロジェクトで、表を作るのは JPA ではなく Flyway なのはなぜ？ どこで分かる？</summary>
+<p><code>application.yml</code> の <code>ddl-auto: validate</code> で、JPA は表を作らず検証だけをする設定になっている。スキーマの変更履歴を、SQLファイルとして残して管理するため。</p></details>
+<details><summary>Q2. 適用済みの V3 の SQL を書き換えると、なぜ起動で止まる？</summary>
+<p>Flyway が、適用済みマイグレーションの内容（チェックサム）を記録していて、現在のファイルと食い違うと、「勝手に変わっている」とみなして止めるから。</p></details>
+<details><summary>Q3. enum を ORDINAL（番号）で保存すると、何が危ない？</summary>
+<p>enum の並びを変えただけで、DB に入っている番号の意味が、エラーなしに別のレベルにずれる。STRING なら名前で保存されるので、並びを変えても意味は変わらない（名前を変えたときは別の問題が起きる）。</p></details>
+<details><summary>Q4. 今回「通知する時間帯」の列を入れないのは、どういう考え方？</summary>
+<p>使う場面がまだ無い列は足さず、必要になったときにマイグレーション（V4）で足す。「動く最小実装を先に作り、設計は後で考える」（<code>CLAUDE.md</code> の進め方）に沿っている。</p></details>
+
+<!-- ============ next ============ -->
+<h2 id="next">次にやること（チェックリスト）</h2>
+<p>実装はあなたが書きます。詰まったら最低1時間は自分で試してから、ヒントを求めてください。</p>
+<ul class="checklist">
+  <li>判断①（誰の設定か）を表に書いた</li>
+  <li>判断②（しきい値の持ち方）を表に書き、ORDINAL を選ばない理由を説明できる</li>
+  <li>判断③（対象地点の持ち方）を表に書いた</li>
+  <li>判断④（時間帯を入れるか）を表に書いた</li>
+  <li><code>V3__…sql</code> を書いた（表名 <code>notification_preferences</code>）</li>
+  <li>（任意）今の挙動を引き継ぐ最初の1行を入れた</li>
+  <li>Entity を書き、列名・型・NULL可否を V3 とそろえた</li>
+  <li>作成日時・更新日時の入れ方を決めて書いた</li>
+  <li>Repository を書いた</li>
+  <li>コンパイルが通った</li>
+  <li>起動して、Flyway が V3 を適用したログを確認した</li>
+  <li>起動時に Hibernate の検証で落ちないことを確認した</li>
+  <li>DB の中に表（と、入れた場合は最初の1行）があることを確認した</li>
+  <li>適用済みの V3 を書き換えてはいけない理由を、自分の言葉で説明できる</li>
+</ul>
+
+<h2>更新履歴</h2>
+<ul><li>2026-11-15：新規作成（課題Jの完了を受けて作成）</li></ul>
+
+<p style="text-align:center; color:#5A6472; font-size:0.9em;">Phase 3 課題K：通知設定を DB に保存する ／ 2026-11-15</p>
+
+<script>
+(function () {
+  const PAGE_KEY = 'pollen-notify:phase3-k-notification-preference';
+
+  function nearestSectionId(el) {
+    let n = el;
+    while (n) {
+      let p = n.previousElementSibling;
+      while (p) {
+        if (/^H[1-6]$/.test(p.tagName) && p.id) return p.id;
+        p = p.previousElementSibling;
+      }
+      if (n.id) return n.id;
+      n = n.parentElement;
+    }
+    return 'root';
+  }
+
+  function setup(ul, idx) {
+    const sectionKey = nearestSectionId(ul);
+    const items = Array.from(ul.children).filter(c => c.tagName === 'LI');
+
+    items.forEach((li, i) => {
+      if (li.querySelector(':scope > input[type="checkbox"]')) return;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.id = `${PAGE_KEY}:${sectionKey}:${idx}:${i}`;
+      const body = document.createElement('span');
+      body.className = 'check-body';
+      while (li.firstChild) body.appendChild(li.firstChild);
+      li.appendChild(cb);
+      li.appendChild(body);
+      if (localStorage.getItem(cb.id) === '1') { cb.checked = true; li.classList.add('done'); }
+      cb.addEventListener('change', () => {
+        li.classList.toggle('done', cb.checked);
+        localStorage.setItem(cb.id, cb.checked ? '1' : '0');
+        update();
+      });
+    });
+
+    const wrap = document.createElement('div');
+    wrap.innerHTML =
+      '<div class="progress-label"><span class="progress-text"></span></div>' +
+      '<div class="progress-bar"><div class="progress-fill"></div></div>' +
+      '<div class="checklist-controls"><button type="button" class="reset-btn">リセット</button></div>';
+    ul.parentNode.insertBefore(wrap, ul);
+
+    function update() {
+      const total = items.length;
+      const done = items.filter(li => li.classList.contains('done')).length;
+      wrap.querySelector('.progress-text').textContent =
+        `${done} / ${total} 完了` + (done === total && total > 0 ? ' 🎉' : '');
+      wrap.querySelector('.progress-fill').style.width = (total ? (done / total * 100) : 0) + '%';
+    }
+
+    wrap.querySelector('.reset-btn').addEventListener('click', () => {
+      if (!confirm('このチェックリストの状態をリセットしますか？')) return;
+      items.forEach(li => {
+        const cb = li.querySelector(':scope > input[type="checkbox"]');
+        if (cb) { cb.checked = false; li.classList.remove('done'); localStorage.removeItem(cb.id); }
+      });
+      update();
+    });
+    update();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('ul.checklist').forEach((ul, i) => setup(ul, i));
+  });
+})();
+
+/* 設計判断の表：textarea[data-save] を localStorage に自動保存（表を使わないならこのブロックごと削除） */
+(function () {
+  const PAGE_KEY = 'pollen-notify:phase3-k-notification-preference';
+  const keyOf = el => `${PAGE_KEY}:fill:${el.dataset.save}`;
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('textarea[data-save]').forEach(el => {
+      const saved = localStorage.getItem(keyOf(el));
+      if (saved !== null) el.value = saved;
+      el.addEventListener('input', () => localStorage.setItem(keyOf(el), el.value));
+    });
+  });
+})();
+</script>
+</body>
+</html>
