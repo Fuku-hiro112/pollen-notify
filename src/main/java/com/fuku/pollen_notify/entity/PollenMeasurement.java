@@ -40,11 +40,20 @@ public class PollenMeasurement {
     @Column(name = "created_at" ,nullable=false)
     private Instant createdAt;
 
+    /** DBへ新規保存される直前に Hibernate/JPA から呼ばれ、作成日時に現在時刻を入れる。 */
     @PrePersist
     void onCreate() {
         this.createdAt = Instant.now();
     }
 
+    /**
+     * 観測値を作る(生成の入口)。コンストラクタは外から呼べないので、作成はここを通す。
+     *
+     * @param observationPoint 観測地点
+     * @param at               観測時刻
+     * @param count            花粉数(個/m³)。0以上
+     * @throws IllegalArgumentException {@code count} が負のとき
+     */
     public static PollenMeasurement of(ObservationPoint observationPoint, Instant at, int count) {
         if (count < 0) {
             throw new IllegalArgumentException("pollenCount must be >= 0 but was " + count);

@@ -36,3 +36,7 @@ logging:
   level:
     org.hibernate.SQL: DEBUG
     org.hibernate.orm.jdbc.bind: TRACE   # バインドパラメータも表示（学習用）
+
+# Discord通知
+discord:
+  webhook-url: ${WEBHOOK_URL}

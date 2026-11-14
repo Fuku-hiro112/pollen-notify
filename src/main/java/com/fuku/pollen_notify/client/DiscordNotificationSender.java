@@ -10,15 +10,20 @@ public class DiscordNotificationSender implements NotificationSender {
 
     private final RestClient restClient;
 
+    /** 設定 {@code discord.webhook-url} を宛先にした HTTP クライアント({@link RestClient})を作る。 */
     public DiscordNotificationSender(@Value("${discord.webhook-url}") String webhookUrl) {
         this.restClient = RestClient.create(webhookUrl);
     }
 
+    /**
+     * Discord の Webhook へ、{@code {"content": メッセージ}} の JSON を POST して通知する。
+     * Discord が 4xx/5xx を返した場合は、例外がそのまま呼び出し元へ伝わる(ここでは処理しない)。
+     */
     @Override
     public void send(String message) {
         restClient.post()
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(/* ★ Discord Webhookが期待するJSONの形を作る */)//TODO: Discord Webhookが期待するJSONの形を検索し、わたす
+                .body(new DiscordWebhookRequest(message))
                 .retrieve()
                 .toBodilessEntity();
     }
