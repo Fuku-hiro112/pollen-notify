@@ -13,6 +13,8 @@
   h1 { border-bottom: 3px solid #1F6B4A; padding-bottom: 0.5rem; font-size: 1.7rem; }
   h2 { border-left: 5px solid #1F6B4A; padding-left: 0.6rem; margin-top: 2.8rem; font-size: 1.35rem; }
   h3 { margin-top: 1.8rem; font-size: 1.1rem; }
+  h4 { margin-top: 1.9rem; font-size: 1.02rem; border-bottom: 1px solid #D8DCD4; padding-bottom: 0.2rem; }
+  .args th:first-child, .args td:first-child { white-space: nowrap; }
   .lead { color: #5A6472; }
   a { color: #1D4F91; }
   .term { border-bottom: 1px dotted #1D4F91; cursor: help; position: relative; }
@@ -65,10 +67,10 @@
   <ol>
     <li><a href="#what">アノテーションとは（付箋のたとえ）</a></li>
     <li><a href="#map">全体マップ：どこに付けて、誰が読むか</a></li>
-    <li><a href="#lombok">Lombok（コードを自動で書く）</a></li>
-    <li><a href="#jpa">JPA（Entity と表の対応）</a></li>
-    <li><a href="#spring">Spring（部品の登録・定期実行・トランザクション）</a></li>
-    <li><a href="#java-test">Java 標準・テスト</a></li>
+    <li><a href="#lombok">Lombok（コードを自動で書く）</a> ／ <a href="#lombok-args">引数と使用例</a></li>
+    <li><a href="#jpa">JPA（Entity と表の対応）</a> ／ <a href="#jpa-args">引数と使用例</a></li>
+    <li><a href="#spring">Spring（部品の登録・定期実行・トランザクション）</a> ／ <a href="#spring-args">引数と使用例</a></li>
+    <li><a href="#java-test">Java 標準・テスト</a> ／ <a href="#test-args">引数と使用例</a></li>
     <li><a href="#upcoming">これから出会うもの（Phase 3 以降）</a></li>
     <li><a href="#pitfalls">忘れやすい・間違えやすい点のまとめ</a></li>
     <li><a href="#check">理解度チェック</a></li>
@@ -174,6 +176,78 @@
 </div>
 
 <!-- ========================================================= -->
+<h3 id="lombok-args">3-1. 引数と使用例（Lombok）</h3>
+<p>引数の表の「省略時」は、引数を書かなかったときの値です。</p>
+
+<h4>@Getter</h4>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>value</code></td><td>getter の公開範囲（<code>AccessLevel.PUBLIC / PROTECTED / PACKAGE / PRIVATE / NONE</code>）。<code>NONE</code> は「この項目だけ getter を作らない」。</td><td><code>PUBLIC</code></td></tr>
+<tr><td><code>lazy</code></td><td><code>true</code> にすると、初めて呼ばれたときに値を計算して覚える（<code>private final</code> の項目だけ）。</td><td><code>false</code>（ほぼ使わない）</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>@Getter                          <span class="c">// 全フィールドに getter を作る</span>
+public class Sample {
+    private Long id;                 <span class="c">// → getId()</span>
+    private boolean active;          <span class="c">// → isActive()（primitive の boolean は is〜）</span>
+
+    @Getter(AccessLevel.NONE)        <span class="c">// この項目だけ getter を作らない</span>
+    private String secret;
+}</code></pre>
+
+<h4>@NoArgsConstructor</h4>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>access</code></td><td>コンストラクタの公開範囲。<code>PROTECTED</code> にすると、同じパッケージと子クラスからしか <code>new</code> できない。</td><td><code>PUBLIC</code></td></tr>
+<tr><td><code>force</code></td><td><code>true</code> にすると、<code>final</code> の項目を 0 / <code>null</code> / <code>false</code> で初期化して作る。</td><td><code>false</code></td></tr>
+<tr><td><code>staticName</code></td><td>指定すると、コンストラクタが <code>private</code> になり、その名前の static メソッドで作る形になる。</td><td>なし</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>@NoArgsConstructor(access = AccessLevel.PROTECTED)   <span class="c">// Entity の定番。JPA は使え、アプリからは new できない</span></code></pre>
+
+<h4>@EqualsAndHashCode</h4>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>of</code></td><td>比べる項目を、名前で指定する（これだけで比べる）。</td><td>全項目（<code>static</code>・<code>transient</code> 以外）</td></tr>
+<tr><td><code>exclude</code></td><td>比べない項目を、名前で指定する（これ以外すべてで比べる）。</td><td>なし</td></tr>
+<tr><td><code>onlyExplicitlyIncluded</code></td><td><code>true</code> にすると、項目に付けた <code>@EqualsAndHashCode.Include</code> の項目だけで比べる。</td><td><code>false</code></td></tr>
+<tr><td><code>callSuper</code></td><td>親クラスの <code>equals / hashCode</code> も使うか。</td><td><code>false</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>@EqualsAndHashCode(of = "id")                        <span class="c">// id だけで比べる（このプロジェクトの Entity の書き方）</span>
+@EqualsAndHashCode(exclude = "createdAt")            <span class="c">// createdAt 以外のすべてで比べる</span>
+
+<span class="c">// 項目側で指定する書き方</span>
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
+public class Sample {
+    @EqualsAndHashCode.Include private Long id;
+    private String name;                              <span class="c">// 比べない</span>
+}</code></pre>
+
+<h4>他によく見る Lombok アノテーション（まだ使っていない）</h4>
+<div class="table-wrap">
+<table>
+<thead><tr><th>アノテーション</th><th>何をするか</th><th>注意</th></tr></thead>
+<tbody>
+<tr><td><code>@Setter</code></td><td>setter を作る。<code>@Getter</code> と同じく <code>AccessLevel</code> を指定できる。</td><td>Entity に付けると、どこからでも値を書き換えられる。Phase 4 の設計で見直す対象。</td></tr>
+<tr><td><code>@AllArgsConstructor</code> / <code>@RequiredArgsConstructor</code></td><td>全項目／<code>final</code> 項目だけを受け取るコンストラクタを作る。</td><td><code>@Component</code> のクラスでは、<code>@RequiredArgsConstructor</code> で DI 用のコンストラクタを省略する書き方がある。</td></tr>
+<tr><td><code>@ToString(exclude = "…")</code></td><td><code>toString()</code> を作る。<code>exclude</code> で、出力しない項目を指定する。</td><td>Entity の関連（<code>@ManyToOne</code>）を含めると、ログを出すだけで DB へ読みに行くことがある。</td></tr>
+<tr><td><code>@Data</code></td><td><code>@Getter / @Setter / @ToString / @EqualsAndHashCode / @RequiredArgsConstructor</code> をまとめて付ける。</td><td>Entity には付けないのが一般的。意図しない <code>equals</code> や <code>setter</code> が入るため。</td></tr>
+<tr><td><code>@Builder</code></td><td>ビルダー（<code>Foo.builder().a(1).b(2).build()</code>）を作る。</td><td>このプロジェクトでは <code>of()</code> という生成の入口を使う方針。</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ========================================================= -->
 <h2 id="jpa">4. JPA（Entity と表の対応）</h2>
 <p>表を作るのは Flyway の SQL で、JPA は<strong>表と合っているかを起動時に検証する</strong>だけです（<code>ddl-auto: validate</code>）。そのため、アノテーションの内容は、SQL の列と必ずそろえます。属性の詳しい説明・メリットとデメリットは、既存の <a href="2026-05-27_JPAアノテーション逆引き.html">JPA アノテーション リファレンス</a> にあります。ここでは「何のための付箋か」を一覧にします。</p>
 
@@ -259,6 +333,219 @@
 <div class="warning">
   <p><strong>落とし穴：<code>@PrePersist</code> は「新規保存」のときだけ</strong></p>
   <p>更新のときは呼ばれません。<code>updated_at</code> のように「更新のたびに値を入れたい列」は、別の仕組みが要ります。何を使うかは、課題Kのガイドの「作成日時・更新日時の入れ方」で自分で調べて決めてください。</p>
+</div>
+
+<!-- ========================================================= -->
+<h3 id="jpa-args">4-1. 引数と使用例（JPA）</h3>
+<p>使用例は、プロジェクトの <code>ObservationPoint</code> と <code>PollenMeasurement</code> から取っています。SQL（V1）と見比べると、対応が分かります。</p>
+
+<div class="implementation">
+<p><strong>まず、SQL とクラスを並べて見る（V1 の <code>observation_points</code>）</strong></p>
+<pre><code><span class="c">-- SQL（V1）</span>
+CREATE TABLE observation_points (
+    id           BIGSERIAL    PRIMARY KEY,
+    external_id  VARCHAR(64)  NOT NULL UNIQUE,
+    name         VARCHAR(128) NOT NULL,
+    latitude     NUMERIC(9, 6),
+    created_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+<span class="c">// Entity</span>
+@Entity
+@Table(name = "observation_points")
+public class ObservationPoint {
+    @Id
+    @GeneratedValue(strategy = SEQUENCE, generator = "observation_points_id_seq")
+    @SequenceGenerator(name = "observation_points_id_seq",
+                       sequenceName = "observation_points_id_seq", allocationSize = 1)
+    private Long id;                                                 <span class="c">// BIGSERIAL ↔ Long</span>
+
+    @Column(name = "external_id", nullable = false, unique = true, length = 64)
+    private String externalId;                                       <span class="c">// VARCHAR(64) NOT NULL UNIQUE</span>
+
+    @Column(nullable = false, length = 128)
+    private String name;                                             <span class="c">// VARCHAR(128) NOT NULL</span>
+
+    @Column(precision = 9, scale = 6)
+    private BigDecimal latitude;                                     <span class="c">// NUMERIC(9, 6)。NULL可なので nullable は書かない</span>
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;                                       <span class="c">// TIMESTAMPTZ NOT NULL</span>
+}</code></pre>
+</div>
+
+<div class="warning">
+  <p><strong>表と合っているかの検証は、完全ではありません</strong></p>
+  <p>起動時の <code>ddl-auto: validate</code> が主に見るのは、表・列・シーケンスの存在と、型の互換性です。<code>nullable</code>・<code>length</code>・<code>unique</code> が SQL と食い違っていても、検出されないことがあります。これらは、SQL を見ながら自分でそろえてください。</p>
+</div>
+
+<h4>@Table と @UniqueConstraint / @Index</h4>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>@Table(name)</code></td><td>対応する表の名前。</td><td>クラス名から変換した名前（<code>PollenMeasurement</code> → <code>pollen_measurement</code>）。表名が複数形のこのプロジェクトでは、省略すると合わない。</td></tr>
+<tr><td><code>@Table(schema)</code> / <code>catalog</code></td><td>スキーマ名・カタログ名。</td><td>DB の既定（今は使わない）</td></tr>
+<tr><td><code>@Table(uniqueConstraints)</code></td><td>複数列の UNIQUE を、<code>@UniqueConstraint</code> の配列で書く。</td><td>なし</td></tr>
+<tr><td><code>@Table(indexes)</code></td><td>インデックスを、<code>@Index</code> の配列で書く。</td><td>なし</td></tr>
+<tr><td><code>@UniqueConstraint(columnNames)</code></td><td>UNIQUE にする列。<strong>DB の列名</strong>で書く（Java のフィールド名ではない）。</td><td>必須</td></tr>
+<tr><td><code>@UniqueConstraint(name)</code></td><td>制約の名前。</td><td>自動生成</td></tr>
+<tr><td><code>@Index(columnList)</code></td><td>インデックスの列。<code>"observation_point_id, measured_at DESC"</code> のように、カンマ区切り。</td><td>必須</td></tr>
+<tr><td><code>@Index(name)</code> / <code>unique</code></td><td>インデックス名／UNIQUE にするか。</td><td>自動生成／<code>false</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code><span class="c">// PollenMeasurement：複数列の UNIQUE（V1 の uq_measurement に対応）</span>
+@Table(name = "pollen_measurements",
+       uniqueConstraints = @UniqueConstraint(columnNames = {"observation_point_id", "measured_at"}))
+
+<span class="c">// インデックスの書き方（V1 の idx_measurement_point_time に対応する例）</span>
+@Table(name = "pollen_measurements",
+       indexes = @Index(name = "idx_measurement_point_time",
+                        columnList = "observation_point_id, measured_at DESC"))</code></pre>
+<div class="tip">
+  <p>このプロジェクトでは、表・制約・インデックスは Flyway の SQL が作ります。<code>@UniqueConstraint</code> や <code>@Index</code> には、DB に制約を作る効果はありません。表との対応を、Entity を読む人に示すための記録です。1列だけの UNIQUE は、<code>@Column(unique = true)</code> で書きます。</p>
+</div>
+
+<h4>@Id と @GeneratedValue</h4>
+<p><code>@Id</code> に引数はありません。主キーのフィールドに付けるだけです。</p>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>strategy</code></td><td>主キーの値を、誰がどう作るか（下の表）。</td><td><code>AUTO</code></td></tr>
+<tr><td><code>generator</code></td><td>使う生成器の名前。<code>@SequenceGenerator(name = …)</code> と一致させる。</td><td>なし</td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr><th><code>strategy</code> の値</th><th>動き</th><th>メモ</th></tr></thead>
+<tbody>
+<tr><td><code>SEQUENCE</code></td><td>DB のシーケンスから、保存の前に番号をもらう。</td><td><strong>このプロジェクトの選択。</strong> PostgreSQL と相性が良い。<code>@SequenceGenerator</code> とセットで使う。</td></tr>
+<tr><td><code>IDENTITY</code></td><td>DB の自動採番列（<code>BIGSERIAL</code> など）に任せる。INSERT したあとで、<code>id</code> が分かる。</td><td>JDBC のバッチ挿入が使えなくなる（Hibernate の制約）。</td></tr>
+<tr><td><code>AUTO</code></td><td>JPA の実装（Hibernate）に任せる。</td><td>環境で挙動が変わりうるので、明示する方が安全。</td></tr>
+<tr><td><code>TABLE</code></td><td>採番用の表を使う。</td><td>ほぼ使わない。</td></tr>
+<tr><td><code>UUID</code></td><td>UUID を作って主キーにする（JPA 3.1〜）。</td><td>主キーの型は <code>UUID</code>。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h4>@SequenceGenerator</h4>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>name</code></td><td>この生成器の名前。<code>@GeneratedValue(generator = …)</code> と一致させる。アプリの中だけで使う名前。</td><td>必須</td></tr>
+<tr><td><code>sequenceName</code></td><td>DB のシーケンスの名前。<code>BIGSERIAL</code> なら <code>&lt;表名&gt;_&lt;列名&gt;_seq</code>。</td><td><code>name</code> と同じ扱いになることがある（明示が安全）</td></tr>
+<tr><td><code>allocationSize</code></td><td>一度に確保する番号の個数。DB のシーケンスの増分（<code>INCREMENT BY</code>）と合わせる。</td><td><strong>50</strong></td></tr>
+<tr><td><code>initialValue</code></td><td>最初の値（DDL を自動生成するときに使う）。</td><td><code>1</code>（通常は書かない）</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>@Id
+@GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "pollen_measurements_id_seq")
+@SequenceGenerator(name = "pollen_measurements_id_seq",       <span class="c">// ← generator と同じ名前</span>
+                   sequenceName = "pollen_measurements_id_seq", <span class="c">// ← DB のシーケンス名</span>
+                   allocationSize = 1)                         <span class="c">// ← BIGSERIAL の増分は 1</span>
+private Long id;</code></pre>
+<div class="danger">
+  <p><strong>やりがちな失敗：<code>allocationSize</code> を書き忘れる</strong></p>
+  <p>省略すると 50 になります。DB のシーケンスは 1 ずつ増えるので、食い違います。起動時の検証で「増分が違う」という内容のエラーで止まるか、番号が飛びます。<code>BIGSERIAL</code> の列には <code>allocationSize = 1</code> を付けます。</p>
+</div>
+
+<h4>@Column</h4>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>name</code></td><td>列名。</td><td>フィールド名を <code>snake_case</code> に変換した名前（<code>createdAt</code> → <code>created_at</code>）。このプロジェクトでは、明示する書き方。</td></tr>
+<tr><td><code>nullable</code></td><td>NULL を許すか。<code>false</code> が NOT NULL。</td><td><code>true</code></td></tr>
+<tr><td><code>unique</code></td><td>この1列を UNIQUE にするか。</td><td><code>false</code></td></tr>
+<tr><td><code>length</code></td><td>文字列の最大長（<code>String</code> のみ。<code>VARCHAR(n)</code> の n）。</td><td><strong>255</strong></td></tr>
+<tr><td><code>precision</code></td><td>数値の全体の桁数（<code>BigDecimal</code>）。<code>NUMERIC(9, 6)</code> の 9。</td><td><code>0</code></td></tr>
+<tr><td><code>scale</code></td><td>小数点以下の桁数（<code>BigDecimal</code>）。<code>NUMERIC(9, 6)</code> の 6。</td><td><code>0</code></td></tr>
+<tr><td><code>insertable</code></td><td>INSERT の対象に含めるか。</td><td><code>true</code></td></tr>
+<tr><td><code>updatable</code></td><td>UPDATE の対象に含めるか。<code>false</code> にすると、あとから値を変えても UPDATE されない。</td><td><code>true</code></td></tr>
+<tr><td><code>columnDefinition</code></td><td>列の型の SQL を、文字列で書く。</td><td>なし（表は Flyway が作るので、通常は書かない）</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>@Column(name = "external_id", nullable = false, unique = true, length = 64)   <span class="c">// VARCHAR(64) NOT NULL UNIQUE</span>
+private String externalId;
+
+@Column(precision = 9, scale = 6)                                              <span class="c">// NUMERIC(9, 6)。NULL可</span>
+private BigDecimal latitude;
+
+@Column(name = "created_at", nullable = false, updatable = false)              <span class="c">// 作成日時は、あとから更新しない</span>
+private Instant createdAt;</code></pre>
+<div class="tip">
+  <p><strong>引数を書かなくてよい場合：</strong> 列名がフィールド名の変換結果と同じで、NOT NULL でない <code>int</code> などの列は、<code>@Column</code> 自体を省略できます。ただしプロジェクトでは、表との対応を見て分かるように、付ける方針です。</p>
+</div>
+
+<h4>@ManyToOne と @JoinColumn</h4>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>@ManyToOne(fetch)</code></td><td>相手のオブジェクトを、いつ DB から読むか。<code>LAZY</code> は、実際に使う瞬間まで読まない。<code>EAGER</code> は、親と一緒にすぐ読む。</td><td><strong><code>EAGER</code></strong>（<code>@ManyToOne</code> の初期値）</td></tr>
+<tr><td><code>@ManyToOne(optional)</code></td><td><code>false</code> にすると、相手が必ず存在する（NULL にできない）と宣言する。</td><td><code>true</code></td></tr>
+<tr><td><code>@ManyToOne(cascade)</code></td><td>親への操作（保存・削除など）を、相手にも連鎖させるか。</td><td>なし（<code>@ManyToOne</code> では通常付けない）</td></tr>
+<tr><td><code>@JoinColumn(name)</code></td><td>外部キーの列名。<strong>自分の表側</strong>の列の名前。</td><td>フィールド名と相手の主キー名から作った名前</td></tr>
+<tr><td><code>@JoinColumn(nullable)</code></td><td>外部キー列を NULL にできるか。</td><td><code>true</code></td></tr>
+<tr><td><code>@JoinColumn(referencedColumnName)</code></td><td>相手の表のどの列を指すか。</td><td>相手の主キー</td></tr>
+<tr><td><code>@JoinColumn(insertable / updatable)</code></td><td>INSERT・UPDATE の対象にするか（<code>@Column</code> と同じ）。</td><td><code>true</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code><span class="c">// PollenMeasurement → ObservationPoint（V1 の observation_point_id BIGINT NOT NULL REFERENCES …）</span>
+@ManyToOne(fetch = FetchType.LAZY, optional = false)
+@JoinColumn(name = "observation_point_id", nullable = false)
+private ObservationPoint observationPoint;</code></pre>
+<div class="warning">
+  <p><strong>落とし穴：<code>LAZY</code> のオブジェクトを、トランザクションの外で読む</strong></p>
+  <p><code>LAZY</code> の相手は、使う瞬間に DB へ読みに行きます。そのときに DB との接続の窓口（セッション）が閉じていると、<code>LazyInitializationException</code> になることがあります。相手の値が必要な処理は、<code>@Transactional</code> の中で行うのが基本です。</p>
+</div>
+<div class="tip">
+  <p><strong>外部キーを持つ方法は、2つあります：</strong> 相手のオブジェクトを持つ（<code>@ManyToOne</code> ＋ <code>@JoinColumn</code>）か、外部キーの値だけを <code>Long</code> で持つ（<code>@Column</code>）かです。前者はオブジェクトとして相手の値を読めます。後者は単純ですが、相手の情報は別に検索する必要があります。どちらを選ぶかは、課題Kの Entity で自分で決めてください。</p>
+</div>
+
+<h4>@PrePersist と、ほかのライフサイクルの印</h4>
+<p>これらは、引数を持ちません。付ける<strong>メソッド</strong>は、戻り値が <code>void</code> で、引数なしにします。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>アノテーション</th><th>呼ばれるタイミング</th><th>メモ</th></tr></thead>
+<tbody>
+<tr><td><code>@PrePersist</code></td><td>新規保存の直前（<code>save()</code> で INSERT になるとき）。</td><td>使用中。作成日時を入れる。</td></tr>
+<tr><td><code>@PostPersist</code></td><td>新規保存の直後。</td><td>主キーが採番された後の処理に使う。</td></tr>
+<tr><td><code>@PreUpdate</code></td><td>更新の直前（変更があって UPDATE が発行されるとき）。</td><td>変更が無いときは呼ばれない。</td></tr>
+<tr><td><code>@PostLoad</code></td><td>DB から読み込んだ直後。</td><td>計算項目の用意などに使う。</td></tr>
+<tr><td><code>@PreRemove</code></td><td>削除の直前。</td><td>—</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code><span class="c">// PollenMeasurement：新規保存の直前に、作成日時を入れる</span>
+@PrePersist
+void onCreate() {
+    this.createdAt = Instant.now();
+}</code></pre>
+<p><code>@PreUpdate</code> も、書き方は <code>@PrePersist</code> と同じです。<code>updated_at</code> に何を使うかは、課題Kの判断です。</p>
+
+<h4>@Enumerated（まだ使っていない）</h4>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>value</code></td><td><code>EnumType.STRING</code>：名前（<code>"SLIGHTLY_MANY"</code>）で保存する。<br><code>EnumType.ORDINAL</code>：宣言順の番号（0, 1, 2…）で保存する。</td><td><strong><code>ORDINAL</code></strong></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code><span class="c">// enum を列に保存する例（今はこの形のフィールドは無い）</span>
+@Enumerated(EnumType.STRING)
+@Column(name = "level", nullable = false, length = 32)
+private PollenLevel level;</code></pre>
+<div class="danger">
+  <p><strong>省略すると <code>ORDINAL</code> になる：</strong> enum の並び順を変えただけで、保存済みの番号の意味が、エラーも出ずに変わります。<code>@Enumerated</code> を付けるときは、<code>EnumType.STRING</code> と明示します。</p>
 </div>
 
 <!-- ========================================================= -->
@@ -350,6 +637,140 @@
 </div>
 
 <!-- ========================================================= -->
+<h3 id="spring-args">5-4. 引数と使用例（Spring）</h3>
+
+<h4>@SpringBootApplication</h4>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>scanBasePackages</code></td><td>部品（<code>@Component</code> など）を探すパッケージ。</td><td>このクラスのあるパッケージとその下</td></tr>
+<tr><td><code>exclude</code></td><td>自動設定から外すクラス（例：DB が不要なときに、DataSource の自動設定を外す）。</td><td>なし</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>@SpringBootApplication                                  <span class="c">// 通常は引数なし</span>
+@EnableScheduling
+public class PollenNotifyApplication { … }
+
+<span class="c">// 引数を使う例</span>
+@SpringBootApplication(scanBasePackages = {"com.fuku.pollen_notify", "com.fuku.common"})
+@SpringBootApplication(exclude = DataSourceAutoConfiguration.class)</code></pre>
+<div class="danger">
+  <p><strong>やりがちな失敗：</strong> <code>@Component</code> のクラスを、<code>PollenNotifyApplication</code> のパッケージ（<code>com.fuku.pollen_notify</code>）の<strong>外</strong>に置くと、Spring に見つけてもらえず、「Bean が見つからない」で起動に失敗します。</p>
+</div>
+
+<h4>@Component / @Service</h4>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>value</code></td><td>Bean の名前。</td><td>クラス名の先頭を小文字にした名前（<code>PollenIngestService</code> → <code>pollenIngestService</code>）</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>@Service                      <span class="c">// 通常は引数なし。Bean の名前は pollenIngestService になる</span>
+public class PollenIngestService { … }
+
+@Service("ingestService")     <span class="c">// 名前を指定する例（同じ型の Bean が複数あるときなど）</span></code></pre>
+
+<h4>@Profile</h4>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>書き方の例</th></tr></thead>
+<tbody>
+<tr><td><code>value</code></td><td>有効にするプロファイル名。複数書くと「どれか1つが有効なら」登録する。<code>!</code> を付けると「そのプロファイルでないとき」。</td><td><code>"dev"</code> ／ <code>{"dev", "test"}</code> ／ <code>"!prod"</code></td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>プロファイルを有効にする方法</th><th>書き方</th></tr></thead>
+<tbody>
+<tr><td>設定ファイル（<code>application.yml</code>）</td><td><code>spring.profiles.active: dev</code></td></tr>
+<tr><td>環境変数</td><td><code>SPRING_PROFILES_ACTIVE=dev</code></td></tr>
+<tr><td>起動時の引数（Gradle）</td><td><code>./gradlew bootRun --args='--spring.profiles.active=dev'</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>@Component
+@Profile("dev")                  <span class="c">// dev が有効なときだけ、この部品が登録される（IngestRunner）</span>
+public class IngestRunner implements CommandLineRunner { … }</code></pre>
+
+<h4>@Scheduled</h4>
+<p>実行のきっかけは、<code>cron</code>・<code>fixedRate</code>・<code>fixedDelay</code> の<strong>どれか1つ</strong>で指定します。</p>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>例</th></tr></thead>
+<tbody>
+<tr><td><code>cron</code></td><td>「何時何分に」と決めて実行する。6つの値の文字列（下の表）。</td><td><code>"0 0 7 * * *"</code></td></tr>
+<tr><td><code>zone</code></td><td><code>cron</code> の時刻が、どの時刻帯か。</td><td><code>"Asia/Tokyo"</code>（省略すると、サーバーの既定の時刻帯）</td></tr>
+<tr><td><code>fixedRate</code></td><td>前回の<strong>開始</strong>から、このミリ秒ごとに実行する。</td><td><code>fixedRate = 60000</code>（1分ごと）</td></tr>
+<tr><td><code>fixedDelay</code></td><td>前回の<strong>終了</strong>から、このミリ秒あけて実行する。</td><td><code>fixedDelay = 5000</code></td></tr>
+<tr><td><code>initialDelay</code></td><td>最初の実行までの待ち時間（ミリ秒）。<code>fixedRate</code>・<code>fixedDelay</code> と組み合わせる。</td><td><code>initialDelay = 10000</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>cron の6つの値</strong>（左から順）</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>秒</th><th>分</th><th>時</th><th>日</th><th>月</th><th>曜日</th></tr></thead>
+<tbody>
+<tr><td>0〜59</td><td>0〜59</td><td>0〜23</td><td>1〜31</td><td>1〜12</td><td>0〜7、または MON〜SUN</td></tr>
+</tbody>
+</table>
+</div>
+<p>記号：<code>*</code>＝すべて、<code>,</code>＝列挙（<code>7,19</code>）、<code>-</code>＝範囲（<code>MON-FRI</code>）、<code>/</code>＝間隔（<code>*/3</code>＝3ごと）。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>cron の書き方</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td><code>"0 0 7 * * *"</code></td><td>毎日 7:00:00（<code>PollenNotificationScheduler</code> で使用中）</td></tr>
+<tr><td><code>"0 30 7 * * MON-FRI"</code></td><td>平日の 7:30:00</td></tr>
+<tr><td><code>"0 0 7,19 * * *"</code></td><td>毎日 7:00 と 19:00</td></tr>
+<tr><td><code>"0 0 */3 * * *"</code></td><td>3時間ごと（0時・3時・6時…）</td></tr>
+<tr><td><code>"0 */30 * * * *"</code></td><td>30分ごと</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>@Scheduled(cron = "0 0 7 * * *", zone = "Asia/Tokyo")   <span class="c">// 毎日 7:00（日本時間）</span>
+public void run() throws IOException { … }
+
+@Scheduled(fixedRate = 60000)                           <span class="c">// 1分ごと（前回の開始から数える）</span>
+@Scheduled(fixedDelay = 5000, initialDelay = 10000)     <span class="c">// 起動の10秒後に開始し、前回の終了から5秒あけて繰り返す</span></code></pre>
+<div class="warning">
+  <p><strong>メソッドの条件と、例外のとき：</strong> <code>@Scheduled</code> を付けるメソッドは、引数なしにします。メソッド内で例外が出ても、定期実行そのものは止まらず、ログに出て次の時刻を待ちます。つまり、例外が出ても、気づきにくいということです。<code>run()</code> のエラー処理を考えるときに、覚えておいてください。</p>
+</div>
+
+<h4>@Transactional</h4>
+<p>プロジェクトが使っているのは、<code>org.springframework.transaction.annotation.Transactional</code>（Spring のもの）です。</p>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>readOnly</code></td><td><code>true</code> にすると、「読み取りだけ」の印になる（余計な更新の準備を省ける）。</td><td><code>false</code></td></tr>
+<tr><td><code>rollbackFor</code></td><td>取り消し（ロールバック）の対象にする例外のクラス。</td><td><code>RuntimeException</code> と <code>Error</code> のみ</td></tr>
+<tr><td><code>noRollbackFor</code></td><td>例外が出ても、取り消さない例外のクラス。</td><td>なし</td></tr>
+<tr><td><code>propagation</code></td><td>すでにトランザクションの中で呼ばれたときの動き。<code>REQUIRED</code>：あれば参加、なければ新しく開始。<code>REQUIRES_NEW</code>：常に新しく開始。</td><td><code>REQUIRED</code></td></tr>
+<tr><td><code>isolation</code></td><td>ほかのトランザクションの途中経過が、どこまで見えるか。</td><td><code>DEFAULT</code>（DB の既定）</td></tr>
+<tr><td><code>timeout</code></td><td>この秒数を超えたら、失敗として取り消す。</td><td>無制限</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>@Transactional                                       <span class="c">// 通常はこれだけ（ingest で使用中）</span>
+public void ingest(String cityCode, String startDate) throws IOException { … }
+
+@Transactional(readOnly = true)                      <span class="c">// 読み取りだけのメソッド</span>
+@Transactional(rollbackFor = Exception.class)        <span class="c">// IOException などの検査例外でも取り消す</span>
+@Transactional(propagation = Propagation.REQUIRES_NEW)  <span class="c">// 呼び出し元とは別に、独立して確定させたいとき</span></code></pre>
+<div class="danger">
+  <p><strong>やりがちな失敗：import を間違える</strong></p>
+  <p><code>@Transactional</code> は、<code>jakarta.transaction.Transactional</code> にも同名のものがあります。IntelliJ の自動 import で、間違ったほうが入ることがあります。引数も違います（Spring は <code>rollbackFor</code>、jakarta は <code>rollbackOn</code>）。このプロジェクトでは、<strong><code>org.springframework.transaction.annotation</code></strong> のほうを使います。</p>
+</div>
+
+<!-- ========================================================= -->
 <h2 id="java-test">6. Java 標準・テスト</h2>
 
 <div class="table-wrap">
@@ -381,6 +802,49 @@
 </div>
 
 <!-- ========================================================= -->
+<h3 id="test-args">6-1. 引数と使用例（Java 標準・テスト）</h3>
+
+<h4>@Override</h4>
+<p>引数はありません。親クラスやインターフェースのメソッドを上書きするときに付けます。名前や引数を間違えると、コンパイルエラーで気づけます。</p>
+<pre><code>@Override
+public void run(String... args) throws Exception { … }   <span class="c">// CommandLineRunner.run を実装</span></code></pre>
+
+<h4>@SpringBootTest</h4>
+<div class="table-wrap">
+<table class="args">
+<thead><tr><th>引数</th><th>意味</th><th>省略時</th></tr></thead>
+<tbody>
+<tr><td><code>webEnvironment</code></td><td>Web の環境をどう用意するか。<code>MOCK</code>：実際には待ち受けない擬似環境。<code>RANDOM_PORT</code>：空いているポートで本当に起動。<code>NONE</code>：Web 環境なし。</td><td><code>MOCK</code></td></tr>
+<tr><td><code>classes</code></td><td>起動に使う設定クラス。</td><td><code>@SpringBootApplication</code> のクラスを自動で探す</td></tr>
+<tr><td><code>properties</code></td><td>テスト用に上書きする設定（<code>"キー=値"</code> の配列）。</td><td>なし</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>@SpringBootTest                                                     <span class="c">// 通常はこれだけ</span>
+@SpringBootTest(properties = "spring.profiles.active=test")         <span class="c">// テスト用の設定を上書き</span>
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)  <span class="c">// REST API を本当に起動して試す（Phase 3 以降）</span></code></pre>
+
+<h4>JUnit 5 のよく使うもの</h4>
+<div class="table-wrap">
+<table>
+<thead><tr><th>アノテーション</th><th>何をするか</th><th>引数・例</th></tr></thead>
+<tbody>
+<tr><td><code>@Test</code></td><td>テストのメソッドにする。</td><td>引数なし。メソッドは引数なし・戻り値 <code>void</code></td></tr>
+<tr><td><code>@BeforeEach</code></td><td>各テストの<strong>前</strong>に、毎回実行する（準備の共通化）。</td><td>引数なし</td></tr>
+<tr><td><code>@DisplayName</code></td><td>テストの表示名を付ける（日本語も可）。</td><td><code>@DisplayName("count が負のとき例外になる")</code></td></tr>
+<tr><td><code>@ParameterizedTest</code> ＋ <code>@ValueSource</code></td><td>値を変えて、同じテストを繰り返す。</td><td><code>@ValueSource(ints = {-1, -100})</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>@Test
+@DisplayName("花粉数が負のとき、PollenMeasurement.of は例外を投げる")
+void of_throwsWhenCountIsNegative() {
+    assertThatThrownBy(() -&gt; PollenMeasurement.of(point, Instant.now(), -1))   <span class="c">// AssertJ</span>
+        .isInstanceOf(IllegalArgumentException.class);
+}</code></pre>
+<p>テストの書き方は Phase 3 以降に本格的に学びます。ここでは「どんな付箋があるか」を知っておけば十分です。</p>
+
+<!-- ========================================================= -->
 <h2 id="upcoming">7. これから出会うもの（Phase 3 以降）</h2>
 <p>まだコードには出てきませんが、REST API を作る Phase 3 で登場する予定のものです。出てきたら、この表に追記します。</p>
 
@@ -406,7 +870,7 @@
 <table>
 <thead><tr><th>症状</th><th>疑うアノテーション</th><th>確認すること</th></tr></thead>
 <tbody>
-<tr><td>起動時に <code>Schema-validation</code> で止まる</td><td><code>@Column</code>・<code>@Table</code>・<code>@SequenceGenerator</code></td><td>列名・型・NULL可否・シーケンス名が、SQL（V1〜V4）と合っているか</td></tr>
+<tr><td>起動時に <code>Schema-validation</code> で止まる</td><td><code>@Column</code>・<code>@Table</code>・<code>@SequenceGenerator</code></td><td>列名・型・シーケンス名（と <code>allocationSize</code>）が、SQL（V1〜V4）と合っているか。NULL可否・長さは検出されないことがあるので、SQL を見て手でも確認する</td></tr>
 <tr><td>定期実行が動かない</td><td><code>@EnableScheduling</code>・<code>@Scheduled</code></td><td>スイッチが付いているか、cron の6つの値と <code>zone</code></td></tr>
 <tr><td>「Bean が見つからない」で起動しない</td><td><code>@Component</code>・<code>@Service</code>・<code>@Profile</code></td><td>付け忘れ、<code>@SpringBootApplication</code> のパッケージの外、プロファイルが有効か</td></tr>
 <tr><td>失敗したのに DB の変更が残る</td><td><code>@Transactional</code></td><td>検査例外か、同じクラスの中からの呼び出しではないか</td></tr>
@@ -465,6 +929,12 @@
   <li>Lombok：<a href="https://projectlombok.org/features/">projectlombok.org/features</a></li>
   <li>Spring Framework（<code>@Scheduled</code>、<code>@Transactional</code> など）：<a href="https://docs.spring.io/spring-framework/reference/">docs.spring.io/spring-framework/reference</a></li>
   <li>JPA の属性の詳細：<a href="2026-05-27_JPAアノテーション逆引き.html">JPA アノテーション リファレンス</a></li>
+</ul>
+
+<h2>更新履歴</h2>
+<ul>
+  <li>2026-11-23：新規作成（使用中のアノテーションの一覧、全体図、落とし穴）</li>
+  <li>2026-11-24：主要アノテーションの「引数と使用例」を追加（3-1、4-1、5-4、6-1）。起動時の検証でわかる範囲の注意書きを追加</li>
 </ul>
 
 </body>
