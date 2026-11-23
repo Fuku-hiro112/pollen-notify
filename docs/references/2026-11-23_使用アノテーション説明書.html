@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>使用アノテーション説明書（このプロジェクトで使っているもの）</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { background-color: #FBFAF7; color: #1F2530; }
+  body { font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+         max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; line-height: 1.75; font-size: 16px; }
+  h1 { border-bottom: 3px solid #1F6B4A; padding-bottom: 0.5rem; font-size: 1.7rem; }
+  h2 { border-left: 5px solid #1F6B4A; padding-left: 0.6rem; margin-top: 2.8rem; font-size: 1.35rem; }
+  h3 { margin-top: 1.8rem; font-size: 1.1rem; }
+  .lead { color: #5A6472; }
+  a { color: #1D4F91; }
+  .term { border-bottom: 1px dotted #1D4F91; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tooltip); position: absolute; left: 0; top: 1.6em; z-index: 10;
+    width: max-content; max-width: 320px; background: #1F2530; color: #F4F5F7;
+    padding: 0.5rem 0.7rem; border-radius: 6px; font-size: 0.85rem; line-height: 1.5; font-weight: normal;
+  }
+  .concept, .implementation, .warning, .danger, .tip, .user-task {
+    padding: 0.9rem 1.1rem; margin: 1.1rem 0; border-radius: 4px; border-left: 4px solid; color: #1F2530; }
+  .concept { background: #E8F5EE; border-color: #1F6B4A; }
+  .implementation { background: #E8F0FA; border-color: #1D4F91; }
+  .warning { background: #FFF3CD; border-color: #B7791F; }
+  .danger { background: #FBE4E1; border-color: #B23A2E; }
+  .tip { background: #EFEAFB; border-color: #6B4FB3; }
+  .user-task { background: #FFFFFF; border-color: #1F2530; border-style: dashed; border-left-width: 4px; }
+  .concept > :first-child, .implementation > :first-child, .warning > :first-child,
+  .danger > :first-child, .tip > :first-child, .user-task > :first-child { margin-top: 0; }
+  .concept > :last-child, .implementation > :last-child, .warning > :last-child,
+  .danger > :last-child, .tip > :last-child, .user-task > :last-child { margin-bottom: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; background: #FFFFFF; font-size: 0.95rem; }
+  th, td { border: 1px solid #D8DCD4; padding: 0.5rem 0.7rem; text-align: left; vertical-align: top; }
+  th { background: #EEF0EA; }
+  .table-wrap { overflow-x: auto; }
+  code { background: #EEF0EA; padding: 0.1rem 0.4rem; border-radius: 3px; font-size: 0.9em; color: #1F2530; }
+  pre { background: #1E2229; color: #E8EAED; padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.9rem; line-height: 1.6; }
+  pre code { background: transparent; color: inherit; padding: 0; }
+  pre .c { color: #A0A6B0; }
+  .toc { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 1rem 1.5rem; border-radius: 6px; }
+  .toc ol { margin: 0.3rem 0; }
+  details { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.7rem 1rem; border-radius: 4px; margin: 0.6rem 0; }
+  summary { cursor: pointer; font-weight: bold; }
+  .diagram { margin: 1.5rem 0; text-align: center; background: #FFFFFF; border: 1px solid #D8DCD4; border-radius: 6px; padding: 0.8rem; overflow-x: auto; }
+  .tag { display: inline-block; font-size: 0.78rem; padding: 0.05rem 0.5rem; border-radius: 10px; margin-right: 0.3rem; vertical-align: middle; }
+  .tag-lombok { background: #FFF3CD; color: #5C3D0A; }
+  .tag-jpa { background: #E8F0FA; color: #123A6B; }
+  .tag-spring { background: #E8F5EE; color: #134A32; }
+  .tag-java { background: #EFEAFB; color: #3B2A73; }
+  .tag-test { background: #FBE4E1; color: #7A231B; }
+  .where { color: #5A6472; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<h1>使用アノテーション説明書</h1>
+<p class="lead">このプロジェクトのコードに実際に出てくるアノテーションを、「何をするか／どこで使っているか／忘れやすい点」の順にまとめた逆引き資料です。作成日：2026-11-23。使用箇所は <code>src/</code> を検索して確認しています。</p>
+
+<div class="toc">
+  <strong>目次</strong>
+  <ol>
+    <li><a href="#what">アノテーションとは（付箋のたとえ）</a></li>
+    <li><a href="#map">全体マップ：どこに付けて、誰が読むか</a></li>
+    <li><a href="#lombok">Lombok（コードを自動で書く）</a></li>
+    <li><a href="#jpa">JPA（Entity と表の対応）</a></li>
+    <li><a href="#spring">Spring（部品の登録・定期実行・トランザクション）</a></li>
+    <li><a href="#java-test">Java 標準・テスト</a></li>
+    <li><a href="#upcoming">これから出会うもの（Phase 3 以降）</a></li>
+    <li><a href="#pitfalls">忘れやすい・間違えやすい点のまとめ</a></li>
+    <li><a href="#check">理解度チェック</a></li>
+    <li><a href="#next">次にやること</a></li>
+  </ol>
+</div>
+
+<!-- ========================================================= -->
+<h2 id="what">1. アノテーションとは（付箋のたとえ）</h2>
+
+<div class="concept">
+  <p><strong>アノテーションは、クラス・フィールド・メソッドに貼る「付箋」です。</strong> 付箋そのものは何も実行しません。付箋を読んだ別の仕組み（Lombok・JPA・Spring・コンパイラ）が、書かれた指示どおりに動きます。</p>
+  <p>たとえば、荷物に「割れ物」という付箋を貼ると、配送業者が丁寧に扱います。荷物の中身（コードの処理）は何も変わっていません。<code>@Entity</code> を付けると、クラスの中身は変わりませんが、<span class="term" data-tooltip="Java のオブジェクトと DB の表を対応づける仕組み（Java Persistence API）。Hibernate が実装している" tabindex="0">JPA</span> が「これは表の1行に対応するクラスだ」と読み取ります。</p>
+</div>
+
+<p>書き方は <code>@名前</code> か、<code>@名前(属性 = 値, …)</code> です。属性の名前と値は、読む側（Lombok・JPA・Spring）が決めています。</p>
+
+<div class="tip">
+  <p><strong>忘れたときの考え方：</strong> 付箋を貼る場所は3種類だけです。<strong>クラス</strong>の上、<strong>フィールド</strong>の上、<strong>メソッド</strong>の上。そして「誰が読むか」は、パッケージ名（<code>import</code> の行）を見れば分かります。<code>lombok.</code> なら Lombok、<code>jakarta.persistence.</code> なら JPA、<code>org.springframework.</code> なら Spring です。</p>
+</div>
+
+<!-- ========================================================= -->
+<h2 id="map">2. 全体マップ：どこに付けて、誰が読むか</h2>
+
+<div class="diagram">
+<svg viewBox="0 0 820 390" role="img" aria-label="アノテーションを付ける場所と、読む仕組みの対応図" style="max-width:100%;height:auto;font-family:sans-serif;">
+  <rect x="10" y="10" width="480" height="370" rx="8" fill="#FFFFFF" stroke="#D8DCD4"/>
+  <text x="25" y="35" font-size="14" font-weight="bold" fill="#1F2530">Entity クラス（例：PollenMeasurement）</text>
+
+  <rect x="25" y="50" width="450" height="110" rx="6" fill="#FFF3CD" stroke="#B7791F"/>
+  <text x="38" y="72" font-size="13" fill="#1F2530">【クラスの上】</text>
+  <text x="38" y="94" font-size="13" fill="#1F2530">@Entity  @Table(...)</text>
+  <text x="38" y="116" font-size="13" fill="#1F2530">@Getter  @NoArgsConstructor  @EqualsAndHashCode</text>
+  <text x="38" y="142" font-size="12" fill="#5A6472">→ 表との対応・自動生成するコードの指定</text>
+
+  <rect x="25" y="172" width="450" height="130" rx="6" fill="#E8F0FA" stroke="#1D4F91"/>
+  <text x="38" y="194" font-size="13" fill="#1F2530">【フィールドの上】</text>
+  <text x="38" y="216" font-size="13" fill="#1F2530">@Id  @GeneratedValue  @SequenceGenerator</text>
+  <text x="38" y="238" font-size="13" fill="#1F2530">@Column(...)  @ManyToOne  @JoinColumn</text>
+  <text x="38" y="264" font-size="12" fill="#5A6472">→ 1つの列との対応（名前・NULL可否・長さ・外部キー）</text>
+
+  <rect x="25" y="314" width="450" height="56" rx="6" fill="#EFEAFB" stroke="#6B4FB3"/>
+  <text x="38" y="336" font-size="13" fill="#1F2530">【メソッドの上】 @PrePersist</text>
+  <text x="38" y="358" font-size="12" fill="#5A6472">→ 保存の直前に呼ばれるメソッド</text>
+
+  <text x="520" y="35" font-size="14" font-weight="bold" fill="#1F2530">読む側</text>
+
+  <rect x="520" y="50" width="290" height="70" rx="6" fill="#FFF3CD" stroke="#B7791F"/>
+  <text x="535" y="75" font-size="13" font-weight="bold" fill="#1F2530">Lombok（コンパイル時）</text>
+  <text x="535" y="98" font-size="12" fill="#1F2530">getter・コンストラクタ等のコードを生成</text>
+
+  <rect x="520" y="140" width="290" height="70" rx="6" fill="#E8F0FA" stroke="#1D4F91"/>
+  <text x="535" y="165" font-size="13" font-weight="bold" fill="#1F2530">JPA / Hibernate（起動時・実行時）</text>
+  <text x="535" y="188" font-size="12" fill="#1F2530">表との対応を検証し、SQL を作る</text>
+
+  <rect x="520" y="230" width="290" height="70" rx="6" fill="#E8F5EE" stroke="#1F6B4A"/>
+  <text x="535" y="255" font-size="13" font-weight="bold" fill="#1F2530">Spring（起動時・実行時）</text>
+  <text x="535" y="278" font-size="12" fill="#1F2530">部品の登録・定期実行・トランザクション</text>
+
+  <rect x="520" y="320" width="290" height="50" rx="6" fill="#EFEAFB" stroke="#6B4FB3"/>
+  <text x="535" y="342" font-size="13" font-weight="bold" fill="#1F2530">コンパイラ / JUnit</text>
+  <text x="535" y="360" font-size="12" fill="#1F2530">@Override の検査・@Test の実行</text>
+</svg>
+</div>
+
+<p>読む側が違うと、「いつ」効くかも違います。Lombok は<strong>コンパイル時</strong>、JPA の表との照合は<strong>起動時</strong>（<code>ddl-auto: validate</code>）、Spring の部品登録も<strong>起動時</strong>、定期実行は<strong>時刻が来たとき</strong>です。</p>
+
+<!-- ========================================================= -->
+<h2 id="lombok">3. Lombok（コードを自動で書く）</h2>
+<p><span class="term" data-tooltip="アノテーションを読んで、getter やコンストラクタなどの定型コードをコンパイル時に自動で生成するライブラリ" tabindex="0">Lombok</span> は、定型コードを書く手間を省きます。生成されたコードは、ソースファイルには現れません（IntelliJ の Structure 画面では見えます）。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>アノテーション</th><th>何をするか</th><th>このプロジェクトでの使用箇所</th></tr></thead>
+<tbody>
+<tr>
+  <td><span class="tag tag-lombok">Lombok</span><code>@Getter</code></td>
+  <td>全フィールドの getter（<code>getXxx()</code>）を生成する。フィールドに付けると、そのフィールドだけ。</td>
+  <td class="where">Entity 全般（クラスの上）、<code>PollenLevel</code>（<code>label</code> フィールドだけ）</td>
+</tr>
+<tr>
+  <td><span class="tag tag-lombok">Lombok</span><code>@NoArgsConstructor(access = AccessLevel.PROTECTED)</code></td>
+  <td>引数なしのコンストラクタを生成する。<code>PROTECTED</code> にすると、外のクラスからは <code>new</code> できなくなる。</td>
+  <td class="where">Entity 全般。JPA は引数なしのコンストラクタを必要とするため</td>
+</tr>
+<tr>
+  <td><span class="tag tag-lombok">Lombok</span><code>@EqualsAndHashCode(of = "id")</code></td>
+  <td><code>equals()</code> と <code>hashCode()</code> を、<code>id</code> フィールドだけで比べる形で生成する。</td>
+  <td class="where">Entity 全般</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<div class="implementation">
+  <p><strong>なぜ <code>@NoArgsConstructor</code> が Entity に要るのか</strong></p>
+  <p>JPA は、DB から読んだ行を Java のオブジェクトにするとき、まず空のオブジェクトを作り、そのあとで値を詰めます。そのため引数なしのコンストラクタが必要です。<code>PROTECTED</code> にしておくと、JPA は使えますが、アプリのコードから勝手に空のオブジェクトを作れません。作成は <code>PollenMeasurement.of(...)</code> のような入口を通します。</p>
+</div>
+
+<div class="warning">
+  <p><strong>落とし穴：<code>@EqualsAndHashCode(of = "id")</code> と未保存のオブジェクト</strong></p>
+  <p>保存前は <code>id</code> が <code>null</code> です。Lombok が生成する <code>equals()</code> は、<code>null</code> 同士を「等しい」と判定します。そのため、保存前の Entity を <code>Set</code> に複数入れると、1件にまとまってしまいます。現状は保存前のオブジェクトを <code>Set</code> に入れていないので問題になりませんが、覚えておいてください。Phase 4 で値オブジェクトを導入するときに、もう一度考えます。</p>
+</div>
+
+<!-- ========================================================= -->
+<h2 id="jpa">4. JPA（Entity と表の対応）</h2>
+<p>表を作るのは Flyway の SQL で、JPA は<strong>表と合っているかを起動時に検証する</strong>だけです（<code>ddl-auto: validate</code>）。そのため、アノテーションの内容は、SQL の列と必ずそろえます。属性の詳しい説明・メリットとデメリットは、既存の <a href="2026-05-27_JPAアノテーション逆引き.html">JPA アノテーション リファレンス</a> にあります。ここでは「何のための付箋か」を一覧にします。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>アノテーション</th><th>何をするか</th><th>本プロジェクトの書き方（実例）</th></tr></thead>
+<tbody>
+<tr>
+  <td><span class="tag tag-jpa">JPA</span><code>@Entity</code></td>
+  <td>「このクラスは表の1行に対応する」と宣言する。</td>
+  <td class="where">クラスの上に付けるだけ。属性は付けない</td>
+</tr>
+<tr>
+  <td><span class="tag tag-jpa">JPA</span><code>@Table</code></td>
+  <td>対応する表の名前を明示する。複合 UNIQUE も指定できる。</td>
+  <td class="where"><code>@Table(name = "observation_points")</code><br><code>@Table(name = "pollen_measurements", uniqueConstraints = @UniqueConstraint(columnNames = {…}))</code></td>
+</tr>
+<tr>
+  <td><span class="tag tag-jpa">JPA</span><code>@Id</code></td>
+  <td>主キーのフィールドを指す。</td>
+  <td class="where"><code>private Long id;</code> の上</td>
+</tr>
+<tr>
+  <td><span class="tag tag-jpa">JPA</span><code>@GeneratedValue</code></td>
+  <td>主キーの値を誰が作るかを指定する。<code>SEQUENCE</code> は、DB のシーケンスから番号をもらう。</td>
+  <td class="where"><code>strategy = GenerationType.SEQUENCE, generator = "…_id_seq"</code></td>
+</tr>
+<tr>
+  <td><span class="tag tag-jpa">JPA</span><code>@SequenceGenerator</code></td>
+  <td>どの DB シーケンスを、何個ずつ取るかを指定する。<code>@GeneratedValue</code> の <code>generator</code> と <code>name</code> を一致させる。</td>
+  <td class="where"><code>name</code> と <code>sequenceName</code> は同じ名前、<code>allocationSize = 1</code></td>
+</tr>
+<tr>
+  <td><span class="tag tag-jpa">JPA</span><code>@Column</code></td>
+  <td>1つの列との対応。列名・NULL可否・UNIQUE・長さ・桁数を指定する。</td>
+  <td class="where"><code>@Column(name = "created_at", nullable = false)</code></td>
+</tr>
+<tr>
+  <td><span class="tag tag-jpa">JPA</span><code>@ManyToOne</code></td>
+  <td>「多対1」の関係。<code>PollenMeasurement</code>（多）から <code>ObservationPoint</code>（1）を指す。</td>
+  <td class="where"><code>fetch = FetchType.LAZY, optional = false</code></td>
+</tr>
+<tr>
+  <td><span class="tag tag-jpa">JPA</span><code>@JoinColumn</code></td>
+  <td>外部キーの列名を指定する。<code>@ManyToOne</code> とセットで使う。</td>
+  <td class="where"><code>@JoinColumn(name = "observation_point_id", nullable = false)</code></td>
+</tr>
+<tr>
+  <td><span class="tag tag-jpa">JPA</span><code>@PrePersist</code></td>
+  <td>「新規保存される直前に、このメソッドを呼ぶ」という印。作成日時を入れるときに使う。</td>
+  <td class="where"><code>PollenMeasurement.onCreate()</code> が <code>createdAt</code> に現在時刻を入れる</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h3>Java の型と、DB の列の型の対応</h3>
+<p>Entity のフィールドの型は、SQL の列の型に合わせます。ずれていると、起動時の検証で止まります。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>DB の列の型（SQL）</th><th>Java のフィールドの型</th><th>プロジェクトでの例</th></tr></thead>
+<tbody>
+<tr><td><code>BIGSERIAL</code> / <code>BIGINT</code></td><td><code>Long</code></td><td class="where"><code>id</code>、外部キーの列</td></tr>
+<tr><td><code>VARCHAR(n)</code></td><td><code>String</code></td><td class="where"><code>name</code>、<code>external_id</code>（<code>length = n</code> を合わせる）</td></tr>
+<tr><td><code>INTEGER</code></td><td><code>int</code>（NULL不可）／<code>Integer</code>（NULL可）</td><td class="where"><code>pollen_count</code></td></tr>
+<tr><td><code>TIMESTAMPTZ</code></td><td><code>Instant</code></td><td class="where"><code>created_at</code>、<code>measured_at</code></td></tr>
+<tr><td><code>TIME</code></td><td><code>LocalTime</code></td><td class="where">V3 の <code>notify_time</code></td></tr>
+<tr><td><code>NUMERIC(p, s)</code></td><td><code>BigDecimal</code></td><td class="where"><code>latitude</code>、<code>longitude</code>（<code>precision</code> と <code>scale</code> を合わせる）</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="danger">
+  <p><strong>やりがちな失敗：<code>@SequenceGenerator</code> の名前が DB と合っていない</strong></p>
+  <ul>
+    <li><code>BIGSERIAL</code> で作った列のシーケンス名は、<code>&lt;表名&gt;_&lt;列名&gt;_seq</code> になります（例：<code>observation_points_id_seq</code>）。<code>sequenceName</code> は、この名前に合わせます。</li>
+    <li><code>allocationSize</code> は、DB のシーケンスの増分（<code>BIGSERIAL</code> なら 1）と合わせます。ずれると、番号が飛んだり、重複したりします。</li>
+    <li>起動時の検証は、シーケンスの有無も見ます。名前が違うと <code>Schema-validation</code> のエラーで止まります。</li>
+  </ul>
+</div>
+
+<div class="warning">
+  <p><strong>落とし穴：<code>@PrePersist</code> は「新規保存」のときだけ</strong></p>
+  <p>更新のときは呼ばれません。<code>updated_at</code> のように「更新のたびに値を入れたい列」は、別の仕組みが要ります。何を使うかは、課題Kのガイドの「作成日時・更新日時の入れ方」で自分で調べて決めてください。</p>
+</div>
+
+<!-- ========================================================= -->
+<h2 id="spring">5. Spring（部品の登録・定期実行・トランザクション）</h2>
+
+<h3>5-1. アプリの土台</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>アノテーション</th><th>何をするか</th><th>使用箇所</th></tr></thead>
+<tbody>
+<tr>
+  <td><span class="tag tag-spring">Spring</span><code>@SpringBootApplication</code></td>
+  <td>Spring Boot アプリの入口。<span class="term" data-tooltip="@Configuration（設定クラス）＋@EnableAutoConfiguration（自動設定）＋@ComponentScan（部品の自動探索）の3つをまとめたもの" tabindex="0">3つの機能をまとめた付箋</span>で、このクラスのパッケージ以下から部品を探す。</td>
+  <td class="where"><code>PollenNotifyApplication</code></td>
+</tr>
+<tr>
+  <td><span class="tag tag-spring">Spring</span><code>@EnableScheduling</code></td>
+  <td><code>@Scheduled</code> を有効にするスイッチ。これが無いと、<code>@Scheduled</code> を付けても動かない。</td>
+  <td class="where"><code>PollenNotifyApplication</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h3>5-2. 部品として登録する（Bean）</h3>
+<div class="concept">
+  <p><span class="term" data-tooltip="Spring が作って管理しているオブジェクト。必要な場所に自動で渡される（DI＝依存性の注入）" tabindex="0">Bean</span> は、Spring が起動時に作って預かっているオブジェクトです。クラスに <code>@Component</code> を付けると、Spring がそのクラスを見つけて Bean にします。他のクラスがコンストラクタの引数で受け取ると、Spring が自動で渡します。</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>アノテーション</th><th>何をするか</th><th>使用箇所</th></tr></thead>
+<tbody>
+<tr>
+  <td><span class="tag tag-spring">Spring</span><code>@Component</code></td>
+  <td>汎用の部品として登録する。</td>
+  <td class="where"><code>IngestRunner</code>、<code>DiscordNotificationSender</code>、<code>PollenApiClient</code>、<code>NotificationDecision</code>、<code>PollenNotificationScheduler</code></td>
+</tr>
+<tr>
+  <td><span class="tag tag-spring">Spring</span><code>@Service</code></td>
+  <td><code>@Component</code> と同じ登録の動き。「業務ロジックの層」であることを、読む人に示す。</td>
+  <td class="where"><code>PollenIngestService</code></td>
+</tr>
+<tr>
+  <td><span class="tag tag-spring">Spring</span><code>@Profile("dev")</code></td>
+  <td>指定したプロファイルが有効なときだけ、その部品を登録する。</td>
+  <td class="where"><code>IngestRunner</code>（<code>dev</code> のときだけ起動時に取り込みを実行）</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<div class="tip">
+  <p><strong>Repository にはアノテーションが無い：</strong> <code>JpaRepository</code> を継承したインターフェースは、<code>@Repository</code> を付けなくても、Spring Data JPA が起動時に実装を作って Bean にします。詳しくは <a href="2026-06-01_SpringDataJPA内部の仕組み.html">Spring Data JPA 内部の仕組み</a> を参照してください。</p>
+</div>
+
+<h3>5-3. 定期実行とトランザクション</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>アノテーション</th><th>何をするか</th><th>使用箇所</th></tr></thead>
+<tbody>
+<tr>
+  <td><span class="tag tag-spring">Spring</span><code>@Scheduled(cron = "…", zone = "…")</code></td>
+  <td>メソッドを、決めた時刻に自動で呼ぶ。<code>cron</code> は6つの値（秒・分・時・日・月・曜日）。<code>zone</code> は、どの時刻帯の「7時」かを決める。</td>
+  <td class="where"><code>PollenNotificationScheduler.run()</code>（<code>"0 0 7 * * *"</code>・<code>Asia/Tokyo</code>＝毎日 7:00:00）</td>
+</tr>
+<tr>
+  <td><span class="tag tag-spring">Spring</span><code>@Transactional</code></td>
+  <td>メソッド全体を1つの<span class="term" data-tooltip="まとめて成功するか、まとめて失敗（取り消し）になる、DB 操作のひとかたまり" tabindex="0">トランザクション</span>にする。途中で失敗したら、そのメソッド内の DB 変更をまとめて取り消す。</td>
+  <td class="where"><code>PollenIngestService.ingest()</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<div class="warning">
+  <p><strong>落とし穴①：<code>@Scheduled</code> は <code>@EnableScheduling</code> が無いと動かない</strong></p>
+  <p>エラーも出ず、ただ動きません。定期実行が動かないときは、まずこのスイッチを疑ってください。</p>
+</div>
+
+<div class="warning">
+  <p><strong>落とし穴②：<code>@Transactional</code> は、検査例外では取り消されない</strong></p>
+  <p>Spring の標準では、取り消し（ロールバック）されるのは <code>RuntimeException</code> と <code>Error</code> だけです。<code>ingest()</code> は <code>IOException</code>（検査例外）を投げる宣言なので、それで失敗しても、そのときまでの DB 変更は取り消されません。取り消したい場合は <code>@Transactional(rollbackFor = Exception.class)</code> のように指定します。<code>ingest()</code> に指定が要るかは、課題Jのエラー処理の考え方とあわせて判断してください。</p>
+</div>
+
+<div class="warning">
+  <p><strong>落とし穴③：同じクラスの中から呼ぶと効かない</strong></p>
+  <p><code>@Transactional</code> は、Spring が間に挟む代理（プロキシ）が働いて効きます。<strong>同じクラスの別のメソッドから呼ぶと、代理を通らないため、付箋が効きません。</strong> 今は <code>PollenNotificationScheduler</code>（別のクラス）から <code>ingest()</code> を呼んでいるので問題ありません。</p>
+</div>
+
+<!-- ========================================================= -->
+<h2 id="java-test">6. Java 標準・テスト</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>アノテーション</th><th>何をするか</th><th>使用箇所</th></tr></thead>
+<tbody>
+<tr>
+  <td><span class="tag tag-java">Java</span><code>@Override</code></td>
+  <td>「親（またはインターフェース）のメソッドを上書きしている」という宣言。名前や引数を間違えると、コンパイルエラーで教えてくれる。</td>
+  <td class="where"><code>IngestRunner.run()</code>、<code>DiscordNotificationSender</code></td>
+</tr>
+<tr>
+  <td><span class="tag tag-test">テスト</span><code>@SpringBootTest</code></td>
+  <td>テストのときに、Spring アプリ全体（Bean のコンテナ）を起動する。</td>
+  <td class="where"><code>PollenNotifyApplicationTests</code></td>
+</tr>
+<tr>
+  <td><span class="tag tag-test">テスト</span><code>@Test</code></td>
+  <td>「このメソッドはテストです」という印。JUnit 5 が見つけて実行する。</td>
+  <td class="where"><code>PollenNotifyApplicationTests.contextLoads()</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<div class="warning">
+  <p><strong>注意：<code>@SpringBootTest</code> は重い</strong></p>
+  <p>アプリ全体を起動するので、時間がかかります。設定ファイルの DB 接続も使われるため、DB が起動していないと失敗することがあります。判定ロジックのような単体のテストは、Spring を起動せずに書くのが基本です。テストの考え方は、Phase 3 以降に参考書（『単体テストの考え方/使い方』）で学びます。</p>
+</div>
+
+<!-- ========================================================= -->
+<h2 id="upcoming">7. これから出会うもの（Phase 3 以降）</h2>
+<p>まだコードには出てきませんが、REST API を作る Phase 3 で登場する予定のものです。出てきたら、この表に追記します。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>アノテーション</th><th>何をするか</th><th>出会う場面</th></tr></thead>
+<tbody>
+<tr><td><code>@RestController</code></td><td>HTTP リクエストを受けて、JSON を返すクラスにする。</td><td class="where">REST API（課題O 以降）</td></tr>
+<tr><td><code>@GetMapping</code> / <code>@PostMapping</code> / <code>@PutMapping</code> / <code>@DeleteMapping</code></td><td>URL と HTTP メソッドを、メソッドに結びつける。</td><td class="where">REST API</td></tr>
+<tr><td><code>@RequestBody</code> / <code>@PathVariable</code></td><td>リクエストの本文（JSON）や、URL の一部を、引数に受け取る。</td><td class="where">REST API</td></tr>
+<tr><td><code>@Valid</code></td><td>受け取った値の入力チェックを有効にする。</td><td class="where">REST API の入力検証</td></tr>
+<tr><td><code>@PreUpdate</code></td><td>更新の直前に、メソッドを呼ぶ。</td><td class="where"><code>updated_at</code> の入れ方を考えるとき（<code>@PrePersist</code> の更新版）</td></tr>
+<tr><td><code>@Enumerated(EnumType.STRING)</code></td><td>enum を、名前（文字列）で DB に保存する。<code>ORDINAL</code> は番号で保存する。</td><td class="where">enum を列に保存するとき</td></tr>
+<tr><td><code>@Embedded</code> / <code>@Embeddable</code></td><td>値オブジェクトを、1つのクラスとして持ちつつ、複数の列に展開する。</td><td class="where">Phase 4 の DDD リファクタ</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ========================================================= -->
+<h2 id="pitfalls">8. 忘れやすい・間違えやすい点のまとめ</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>症状</th><th>疑うアノテーション</th><th>確認すること</th></tr></thead>
+<tbody>
+<tr><td>起動時に <code>Schema-validation</code> で止まる</td><td><code>@Column</code>・<code>@Table</code>・<code>@SequenceGenerator</code></td><td>列名・型・NULL可否・シーケンス名が、SQL（V1〜V4）と合っているか</td></tr>
+<tr><td>定期実行が動かない</td><td><code>@EnableScheduling</code>・<code>@Scheduled</code></td><td>スイッチが付いているか、cron の6つの値と <code>zone</code></td></tr>
+<tr><td>「Bean が見つからない」で起動しない</td><td><code>@Component</code>・<code>@Service</code>・<code>@Profile</code></td><td>付け忘れ、<code>@SpringBootApplication</code> のパッケージの外、プロファイルが有効か</td></tr>
+<tr><td>失敗したのに DB の変更が残る</td><td><code>@Transactional</code></td><td>検査例外か、同じクラスの中からの呼び出しではないか</td></tr>
+<tr><td><code>getXxx()</code> が無いというコンパイルエラー</td><td><code>@Getter</code></td><td>付けたか、IntelliJ の Lombok プラグイン・アノテーション処理が有効か</td></tr>
+<tr><td>作成日時が NULL で保存に失敗する</td><td><code>@PrePersist</code></td><td>値を入れる仕組みがあるか（<code>nullable = false</code> の列）</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ========================================================= -->
+<h2 id="check">9. 理解度チェック</h2>
+
+<details>
+  <summary>Q1. アノテーション自体は、コードを実行するか？</summary>
+  <p>実行しない。付箋にすぎず、Lombok・JPA・Spring・コンパイラなど、付箋を読む側の仕組みが、書かれた指示どおりに動く。</p>
+</details>
+
+<details>
+  <summary>Q2. Entity に <code>@NoArgsConstructor(access = AccessLevel.PROTECTED)</code> を付けるのはなぜか？</summary>
+  <p>JPA が、DB から読んだ行を詰めるための空のオブジェクトを作る必要があるから。<code>PROTECTED</code> にすると、アプリのコードから勝手に空のオブジェクトを作れず、<code>of()</code> のような入口を通させられる。</p>
+</details>
+
+<details>
+  <summary>Q3. <code>@Scheduled</code> を付けたメソッドが動かない。まず何を疑うか？</summary>
+  <p><code>@EnableScheduling</code> が付いているか。無いと、エラーも出ずに動かない。次に、cron の値と <code>zone</code> を確認する。</p>
+</details>
+
+<details>
+  <summary>Q4. <code>@Transactional</code> を付けたメソッドが <code>IOException</code> で失敗した。DB の変更は取り消されるか？</summary>
+  <p>標準では取り消されない。取り消されるのは <code>RuntimeException</code> と <code>Error</code> だけ。<code>rollbackFor</code> を指定すれば、検査例外でも取り消せる。</p>
+</details>
+
+<details>
+  <summary>Q5. <code>@PrePersist</code> で <code>createdAt</code> を入れた。<code>updatedAt</code> も同じ方法で入れられるか？</summary>
+  <p>入れられない。<code>@PrePersist</code> は新規保存のときだけ呼ばれ、更新では呼ばれない。更新のたびに入れる仕組みは、別に決める必要がある。</p>
+</details>
+
+<!-- ========================================================= -->
+<h2 id="next">10. 次にやること</h2>
+
+<div class="user-task">
+  <p>🖊️ <strong>課題K の Entity を、あなたが書く</strong></p>
+  <ul>
+    <li>V3 の2つの表に合わせて、Entity を2つ書きます。見本は <code>ObservationPoint</code> と <code>PollenMeasurement</code> です。</li>
+    <li>この説明書の第4章（JPA）と「Java の型と、DB の列の型の対応」の表を見ながら、アノテーションと型を、SQL とそろえてください。</li>
+    <li>起動して、<code>Schema-validation</code> のエラーが出たら、第8章の表の1行目から確認してください。</li>
+  </ul>
+</div>
+
+<div class="tip">
+  <p><strong>Phase 4 への伏線：</strong> いまは <code>@Getter</code> で全フィールドを公開し、<code>@EqualsAndHashCode</code> で <code>id</code> を比べています。Phase 4 の DDD リファクタでは、「どのフィールドを公開するか」「何をもって同じとみなすか」を、設計の本の考え方で見直します。</p>
+</div>
+
+<h3>学習リソース</h3>
+<ul>
+  <li>Lombok：<a href="https://projectlombok.org/features/">projectlombok.org/features</a></li>
+  <li>Spring Framework（<code>@Scheduled</code>、<code>@Transactional</code> など）：<a href="https://docs.spring.io/spring-framework/reference/">docs.spring.io/spring-framework/reference</a></li>
+  <li>JPA の属性の詳細：<a href="2026-05-27_JPAアノテーション逆引き.html">JPA アノテーション リファレンス</a></li>
+</ul>
+
+</body>
+</html>
