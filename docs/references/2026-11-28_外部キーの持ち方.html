@@ -173,7 +173,7 @@ private <span class="hl">Long observationPointId</span>;</code></pre>
 
 <div class="danger">
   <p><strong>列名の間違い：自分の表に無い名前を書く</strong></p>
-  <pre><code>Schema-validation: missing column [users_id]
+  <pre><code>Schema validation: missing column [users_id]
 in table [notification_preferences]</code></pre>
   <p>意味：「<code>notification_preferences</code>（自分の表）に、<code>users_id</code> という列が無い」。</p>
 </div>
@@ -195,6 +195,7 @@ in table [notification_preferences]</code></pre>
 <div class="warning">
   <p><strong>落とし穴：<span class="term" tabindex="0" data-tooltip="相手のオブジェクトを、実際に値を使う瞬間まで DB から読まない設定"><code>LAZY</code></span> の相手は、後から読みに行く</strong></p>
   <p>A で <code>fetch = FetchType.LAZY</code> にすると、相手の値は使う瞬間に DB から読みます。トランザクションが終わった後だと読めず、例外になります。相手の値を使う処理は、<code>@Transactional</code> の中で行います。</p>
+  <p>確かめたのは、Web リクエスト以外の処理で、DB との接続の窓口（EntityManager）を閉じた後に読んだ場合です。Web リクエストの処理中は、Spring Boot の初期設定（<code>spring.jpa.open-in-view</code>）が有効なため、動きが変わる可能性があります（未確認）。</p>
 </div>
 
 <h2 id="choose">7. どちらを選ぶか</h2>
