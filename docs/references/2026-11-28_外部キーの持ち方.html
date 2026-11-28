@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>外部キーの持ち方（@ManyToOne と Long）</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { background-color: #FBFAF7; color: #1F2530; }
+  body { font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+         max-width: 900px; margin: 0 auto; padding: 2rem 1rem; line-height: 1.8; font-size: 16px; }
+  h1 { border-bottom: 3px solid #1d4ed8; padding-bottom: 0.5rem; line-height: 1.4; }
+  h2 { border-left: 5px solid #1d4ed8; padding-left: 0.6rem; margin-top: 2.8rem; }
+  h3 { margin-top: 1.8rem; }
+  a { color: #1d4ed8; }
+  .meta { color: #5A6472; font-size: 0.9rem; }
+  .term { border-bottom: 1px dotted #1d4ed8; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tooltip); position: absolute; left: 0; top: 1.8em; z-index: 10;
+    width: max-content; max-width: min(18rem, 80vw); background: #1e293b; color: #f1f5f9;
+    padding: 0.5rem 0.7rem; border-radius: 4px; font-size: 0.85rem; line-height: 1.6; font-weight: normal; }
+  .concept, .implementation, .warning, .danger, .tip, .user-task { padding: 0.8rem 1rem; margin: 1rem 0; border-radius: 4px; }
+  .concept { background: #ecfdf5; border-left: 4px solid #059669; }
+  .implementation { background: #eff6ff; border-left: 4px solid #2563eb; }
+  .warning { background: #fef3c7; border-left: 4px solid #d97706; }
+  .danger { background: #fee2e2; border-left: 4px solid #dc2626; }
+  .tip { background: #f5f3ff; border-left: 4px solid #7c3aed; }
+  .user-task { background: #FFFFFF; border: 2px dashed #7c3aed; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; background: #FFFFFF; }
+  th, td { border: 1px solid #D8DCD4; padding: 0.5rem 0.8rem; text-align: left; vertical-align: top; }
+  th { background: #eef0ea; }
+  code { background: #eef0ea; padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.9em; overflow-wrap: anywhere; }
+  pre { background: #1e293b; color: #f1f5f9; padding: 1rem; border-radius: 6px; overflow-x: auto; line-height: 1.6; }
+  pre code { background: transparent; color: inherit; padding: 0; overflow-wrap: normal; }
+  pre .c { color: #a7b4c8; }
+  pre .hl { color: #fde68a; font-weight: bold; }
+  .toc { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.6rem 1.5rem; border-radius: 6px; }
+  .diagram { background: #FFFFFF; border: 1px solid #D8DCD4; border-radius: 6px; padding: 0.8rem; margin: 1rem 0; overflow-x: auto; }
+  .diagram svg { display: block; width: 100%; min-width: 560px; height: auto; }
+  details { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.7rem 1rem; border-radius: 4px; margin: 0.6rem 0; }
+  summary { cursor: pointer; font-weight: bold; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { margin: 0.4rem 0; }
+  .checklist input { margin-right: 0.6rem; }
+  .checklist li.done { color: #5A6472; text-decoration: line-through; }
+  .progress { font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>外部キーの持ち方（<code>@ManyToOne</code> と <code>Long</code>）</h1>
+<p class="meta">2026-11-28 作成 ／ Phase 3 課題K ／ 例は <code>PollenMeasurement</code> → <code>ObservationPoint</code></p>
+
+<div class="toc">
+<ol>
+  <li><a href="#answer">結論</a></li>
+  <li><a href="#picture">番号とオブジェクトの関係（図）</a></li>
+  <li><a href="#two">2つの正しい書き方</a></li>
+  <li><a href="#join"><code>@JoinColumn(name)</code> に書くもの</a></li>
+  <li><a href="#error">起動しなくなる書き方</a></li>
+  <li><a href="#behavior">動きの違い</a></li>
+  <li><a href="#choose">どちらを選ぶか</a></li>
+  <li><a href="#check">理解度チェック</a></li>
+  <li><a href="#next">次にやること</a></li>
+</ol>
+</div>
+
+<h2 id="answer">1. 結論</h2>
+<div class="concept">
+  <p><span class="term" tabindex="0" data-tooltip="他の表の行を指す列。例：pollen_measurements.observation_point_id は observation_points.id を指す">外部キー</span>の列を Java で持つ方法は2つあります。<strong>番号をそのまま持つ</strong>か、<strong>番号が指している相手のオブジェクトを持つ</strong>かです。</p>
+  <p>どちらも正解です。ダメなのは、<strong>2つを混ぜること</strong>です。</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>持ちたいもの</th><th>アノテーション</th><th>型</th><th>フィールド名</th></tr></thead>
+<tbody>
+<tr><td><strong>番号</strong></td><td><code>@Column</code></td><td><code>Long</code></td><td><code>observationPointId</code></td></tr>
+<tr><td><strong>相手のオブジェクト</strong></td><td><code>@ManyToOne</code> ＋ <code>@JoinColumn</code></td><td><code>ObservationPoint</code></td><td><code>observationPoint</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="tip">
+  <p><strong>たとえ話：</strong><code>Long</code> は、手帳に書いた「社員番号」です。<code>@ManyToOne</code> は、相手の「名刺」を持つことです。名刺を持つと宣言したのに番号しか書いていないと、<span class="term" tabindex="0" data-tooltip="Java のオブジェクトと DB の表を対応させる仕組みの標準仕様。実際の処理は Hibernate が行う">JPA</span> は誰の名刺か分からず、止まります。</p>
+</div>
+
+<h2 id="picture">2. 番号とオブジェクトの関係（図）</h2>
+<p><code>ObservationPoint</code> クラスは、<code>@ManyToOne</code> を選んだときの<strong>フィールドの型</strong>になります。DB の列は番号のままで、変換は JPA が行います。</p>
+
+<div class="diagram">
+<svg viewBox="0 0 720 300" role="img" aria-label="オブジェクトで持つ場合はJPAが番号と変換し、番号で持つ場合はそのまま出し入れする">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F2530"/></marker>
+  </defs>
+  <g font-size="14" fill="#1F2530">
+    <text x="20" y="24" font-weight="bold">Java</text>
+    <text x="690" y="24" text-anchor="end" font-weight="bold">DB（observation_point_id 列）</text>
+
+    <text x="20" y="56">オブジェクトで持つ</text>
+    <rect x="20" y="66" width="250" height="76" rx="6" fill="#ecfdf5" stroke="#059669"/>
+    <text x="34" y="90" font-weight="bold">ObservationPoint</text>
+    <text x="34" y="112">id = 1</text>
+    <text x="34" y="132">externalId = "27123"</text>
+    <rect x="560" y="76" width="120" height="56" rx="6" fill="#eff6ff" stroke="#2563eb"/>
+    <text x="620" y="110" text-anchor="middle" font-size="22">1</text>
+    <line x1="278" y1="90" x2="552" y2="90" stroke="#1F2530" marker-end="url(#ar)"/>
+    <text x="415" y="80" text-anchor="middle">保存：JPA が id を取り出す</text>
+    <line x1="552" y1="120" x2="278" y2="120" stroke="#1F2530" marker-end="url(#ar)"/>
+    <text x="415" y="140" text-anchor="middle">読込：JPA が id=1 の地点を用意する</text>
+
+    <text x="20" y="196">番号で持つ</text>
+    <rect x="20" y="206" width="250" height="56" rx="6" fill="#f5f3ff" stroke="#7c3aed"/>
+    <text x="34" y="239" font-weight="bold">Long observationPointId = 1</text>
+    <rect x="560" y="206" width="120" height="56" rx="6" fill="#eff6ff" stroke="#2563eb"/>
+    <text x="620" y="240" text-anchor="middle" font-size="22">1</text>
+    <line x1="278" y1="222" x2="552" y2="222" stroke="#1F2530" marker-end="url(#ar)"/>
+    <line x1="552" y1="248" x2="278" y2="248" stroke="#1F2530" marker-end="url(#ar)"/>
+    <text x="415" y="214" text-anchor="middle">保存：そのまま</text>
+    <text x="415" y="270" text-anchor="middle">読込：そのまま</text>
+  </g>
+</svg>
+</div>
+
+<h2 id="two">3. 2つの正しい書き方</h2>
+
+<h3>A：相手のオブジェクトを持つ（今の <code>PollenMeasurement</code>）</h3>
+<div class="implementation">
+<pre><code>@ManyToOne(fetch = FetchType.LAZY, optional = false)
+@JoinColumn(name = <span class="hl">"observation_point_id"</span>, nullable = false)
+private <span class="hl">ObservationPoint observationPoint</span>;</code></pre>
+</div>
+
+<h3>B：番号を持つ（書き換えた場合の例）</h3>
+<div class="implementation">
+<pre><code>@Column(name = <span class="hl">"observation_point_id"</span>, nullable = false)
+private <span class="hl">Long observationPointId</span>;</code></pre>
+</div>
+<p>DB の表は、A でも B でも同じです。外部キー制約は <code>V1__init.sql</code> の <code>REFERENCES</code> が作っているので、B にしても DB には残ります。</p>
+
+<h2 id="join">4. <code>@JoinColumn(name)</code> に書くもの</h2>
+<div class="concept"><p><strong>自分の表にある、外部キーの列名</strong>を書きます。表の名前は書きません。</p></div>
+
+<pre><code>CREATE TABLE pollen_measurements (          <span class="c">-- ① 自分の表</span>
+    <span class="hl">observation_point_id</span>  BIGINT  NOT NULL  <span class="c">-- ② 自分の表の列（これを書く）</span>
+        REFERENCES observation_points(id),  <span class="c">-- ③ 相手の表（相手の列）</span></code></pre>
+
+<p>相手の表と列は、JPA がフィールドの型からたどって調べます。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>知りたいこと</th><th>書いてある場所</th></tr></thead>
+<tbody>
+<tr><td>自分の表</td><td>自分のクラスの <code>@Table</code></td></tr>
+<tr><td>自分の表の列</td><td><strong><code>@JoinColumn(name)</code></strong></td></tr>
+<tr><td>相手の表</td><td>フィールドの型のクラスの <code>@Table</code></td></tr>
+<tr><td>相手の列</td><td>フィールドの型のクラスの <code>@Id</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>相手の<strong>主キー以外</strong>の列を指すときだけ、<code>referencedColumnName</code> を使います。</p>
+
+<h2 id="error">5. 起動しなくなる書き方</h2>
+<p>どちらも、このプロジェクトの <code>NotificationPreference</code> のコピーで実際に出た例外です。</p>
+
+<div class="danger">
+  <p><strong>混ぜる：<code>@ManyToOne</code> なのに型が <code>Long</code></strong></p>
+  <pre><code>Association '...NotificationPreference.userId' targets the type
+'java.lang.Long' which is not an '@Entity' type</code></pre>
+  <p>意味：「相手を指すと宣言したのに、型が <span class="term" tabindex="0" data-tooltip="@Entity を付けた、DB の表に対応するクラス">Entity</span> ではない」。型を Entity にするか、<code>@Column</code> に変えます。</p>
+</div>
+
+<div class="danger">
+  <p><strong>列名の間違い：自分の表に無い名前を書く</strong></p>
+  <pre><code>Schema-validation: missing column [users_id]
+in table [notification_preferences]</code></pre>
+  <p>意味：「<code>notification_preferences</code>（自分の表）に、<code>users_id</code> という列が無い」。</p>
+</div>
+
+<h2 id="behavior">6. 動きの違い</h2>
+<p>使い捨てのコピーと検証用 DB で確かめた結果です。B は、<code>pollen_measurements</code> 表に対応する検証用のクラスを作って試しました。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>操作</th><th>A：オブジェクト</th><th>B：番号</th></tr></thead>
+<tbody>
+<tr><td>保存した DB の値</td><td><code>1</code></td><td><code>1</code></td></tr>
+<tr><td>地点の <code>externalId</code> を知る</td><td><code>getObservationPoint().getExternalId()</code></td><td><span class="term" tabindex="0" data-tooltip="DB の読み書きの窓口になるインターフェース。findById などを持つ">Repository</span> の <code>findById(番号)</code> で検索する</td></tr>
+<tr><td><span class="term" tabindex="0" data-tooltip="まとめて成功か失敗にする、DB 操作のひとかたまり">トランザクション</span>の外で相手の値を読む</td><td><strong><code>LazyInitializationException</code></strong></td><td>番号は読める。相手は検索して取る</td></tr>
+<tr><td>存在しない番号 <code>999</code> の保存</td><td>（番号ではなくオブジェクトを渡す）</td><td>DB の外部キー制約違反で保存に失敗する</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="warning">
+  <p><strong>落とし穴：<span class="term" tabindex="0" data-tooltip="相手のオブジェクトを、実際に値を使う瞬間まで DB から読まない設定"><code>LAZY</code></span> の相手は、後から読みに行く</strong></p>
+  <p>A で <code>fetch = FetchType.LAZY</code> にすると、相手の値は使う瞬間に DB から読みます。トランザクションが終わった後だと読めず、例外になります。相手の値を使う処理は、<code>@Transactional</code> の中で行います。</p>
+</div>
+
+<h2 id="choose">7. どちらを選ぶか</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>A：オブジェクト</th><th>B：番号</th></tr></thead>
+<tbody>
+<tr><td>良い点</td><td>相手の値を、そのまま辿れる</td><td>仕組みが単純。<code>LAZY</code> の例外が起きない</td></tr>
+<tr><td>気を付ける点</td><td>読むタイミング（トランザクション）</td><td>相手が要るたびに検索する。つながりが型に表れない</td></tr>
+<tr><td>向く場面</td><td>読んだら、ほぼ毎回相手の値も使う</td><td>相手の番号だけで足りることが多い</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="tip">
+  <p><strong>Phase 4 への伏線：</strong><span class="term" tabindex="0" data-tooltip="Domain-Driven Design。業務の考え方を中心にコードを設計する方法">DDD</span> では、独立した<span class="term" tabindex="0" data-tooltip="一緒に整合性を守る、オブジェクトのまとまり">集約</span>どうしは、オブジェクトではなく <strong>ID で参照する</strong>ことがよく勧められます。通知設定と観測地点が別の集約かどうかは、Phase 4 で考える題材になります。</p>
+</div>
+
+<div class="user-task">
+  <p>🖊️ <strong>自分で決める：</strong><code>notification_preferences</code> の2つの外部キーは、A と B のどちらで持ちますか。通知の処理で「設定を読んだあと、相手の何が必要になるか」を書き出して、理由と一緒に決めてください。2つで別の選び方をしても構いません。</p>
+</div>
+
+<h2 id="check">8. 理解度チェック</h2>
+<details>
+  <summary>Q1. <code>@ManyToOne</code> を付けたフィールドの型が <code>Long</code> だと、なぜ起動しないのですか。</summary>
+  <p><code>Long</code> は Entity ではないので、JPA が相手の表と主キーを調べられないからです。</p>
+</details>
+<details>
+  <summary>Q2. <code>@JoinColumn(name)</code> に書くのは、どの表の何の名前ですか。</summary>
+  <p>自分の表にある、外部キーの列の名前です。</p>
+</details>
+<details>
+  <summary>Q3. 番号で持つ形にした場合、DB の外部キー制約は無くなりますか。</summary>
+  <p>無くなりません。制約は Flyway の SQL の <code>REFERENCES</code> が作っています。存在しない番号は保存できません。</p>
+</details>
+<details>
+  <summary>Q4. A の形で <code>LazyInitializationException</code> が出るのは、どんなときですか。</summary>
+  <p>トランザクションが終わった後で、まだ読んでいない相手の値を使ったときです。</p>
+</details>
+
+<h2 id="next">9. 次にやること</h2>
+<p class="progress" id="progress"></p>
+<ul class="checklist">
+  <li>2つの外部キーを、A と B のどちらで持つか決める</li>
+  <li>決めた形に合わせて、アノテーション・型・フィールド名をそろえる</li>
+  <li><code>of()</code> の引数の型を合わせ、足りない引数が無いか確かめる</li>
+  <li>Claude にレビューを依頼する</li>
+</ul>
+<p><button type="button" id="reset">チェックをリセット</button></p>
+
+<h3>学習リソース</h3>
+<ul>
+  <li><a href="2026-11-23_使用アノテーション説明書.html#jpa-args">使用アノテーション説明書 4-1（<code>@ManyToOne</code> と <code>@JoinColumn</code> の引数）</a></li>
+  <li><a href="2026-05-27_JPAアノテーション逆引き.html#manytoone">JPA アノテーション リファレンス（@ManyToOne）</a></li>
+  <li><a href="https://jakarta.ee/specifications/persistence/3.2/">Jakarta Persistence 3.2 仕様（公式）</a></li>
+</ul>
+
+<h2>更新履歴</h2>
+<ul>
+  <li>2026-11-28：新規作成</li>
+</ul>
+
+<script>
+(function () {
+  var KEY = "pollen-notify:foreign-key-mapping:next:";
+  var items = document.querySelectorAll(".checklist li");
+  var progress = document.getElementById("progress");
+  function load(i) { try { return localStorage.getItem(KEY + i) === "1"; } catch (e) { return false; } }
+  function save(i, v) { try { localStorage.setItem(KEY + i, v ? "1" : "0"); } catch (e) {} }
+  function update() {
+    var n = document.querySelectorAll(".checklist li.done").length;
+    progress.textContent = n + " / " + items.length + " 完了";
+  }
+  items.forEach(function (li, i) {
+    var label = document.createElement("label");
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = load(i);
+    while (li.firstChild) label.appendChild(li.firstChild);
+    label.insertBefore(box, label.firstChild);
+    li.appendChild(label);
+    li.classList.toggle("done", box.checked);
+    box.addEventListener("change", function () { save(i, box.checked); li.classList.toggle("done", box.checked); update(); });
+  });
+  document.getElementById("reset").addEventListener("click", function () {
+    items.forEach(function (li, i) { li.querySelector("input").checked = false; li.classList.remove("done"); save(i, false); });
+    update();
+  });
+  update();
+})();
+</script>
+</body>
+</html>
