@@ -10,9 +10,9 @@ import java.time.Instant;
 
 @Entity
 @Table(name = "pollen_measurements",uniqueConstraints = @UniqueConstraint(columnNames = {"observation_point_id", "measured_at"}))
-@Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(of = "id")
+@Getter
 public class PollenMeasurement {
     @Id
     @GeneratedValue(
