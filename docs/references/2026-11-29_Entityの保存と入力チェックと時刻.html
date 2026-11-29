@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Entity の保存・入力チェック・時刻でつまずいた所</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { background-color: #FBFAF7; color: #1F2530; }
+  body { font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+         max-width: 900px; margin: 0 auto; padding: 2rem 1rem; line-height: 1.8; font-size: 16px; }
+  h1 { border-bottom: 3px solid #1d4ed8; padding-bottom: 0.5rem; line-height: 1.4; }
+  h2 { border-left: 5px solid #1d4ed8; padding-left: 0.6rem; margin-top: 2.8rem; }
+  h3 { margin-top: 1.8rem; }
+  a { color: #1d4ed8; }
+  .meta { color: #5A6472; font-size: 0.9rem; }
+  .term { border-bottom: 1px dotted #1d4ed8; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tooltip); position: absolute; left: 0; top: 1.8em; z-index: 10;
+    width: max-content; max-width: min(18rem, 70vw); background: #1e293b; color: #f1f5f9;
+    padding: 0.5rem 0.7rem; border-radius: 4px; font-size: 0.85rem; line-height: 1.6; font-weight: normal; }
+  .concept, .warning, .danger, .tip { padding: 0.8rem 1rem; margin: 1rem 0; border-radius: 4px; }
+  .concept { background: #ecfdf5; border-left: 4px solid #059669; }
+  .warning { background: #fef3c7; border-left: 4px solid #d97706; }
+  .danger { background: #fee2e2; border-left: 4px solid #dc2626; }
+  .tip { background: #f5f3ff; border-left: 4px solid #7c3aed; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; background: #FFFFFF; }
+  th, td { border: 1px solid #D8DCD4; padding: 0.4rem 0.7rem; text-align: left; vertical-align: top; }
+  th { background: #eef0ea; }
+  td.bad { background: #fee2e2; font-weight: bold; }
+  code { background: #eef0ea; padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.9em; overflow-wrap: anywhere; }
+  pre { background: #1e293b; color: #f1f5f9; padding: 1rem; border-radius: 6px; overflow-x: auto; line-height: 1.6; }
+  pre code { background: transparent; color: inherit; padding: 0; overflow-wrap: normal; }
+  .toc { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.6rem 1.5rem; border-radius: 6px; }
+  .flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; margin: 1rem 0; }
+  .box { flex: 1 1 10rem; background: #FFFFFF; border: 2px solid #2563eb; border-radius: 6px; padding: 0.5rem 0.8rem; }
+  .box.mark { border-color: #059669; background: #ecfdf5; }
+  .arrow { align-self: center; font-weight: bold; }
+  details { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.7rem 1rem; border-radius: 4px; margin: 0.6rem 0; }
+  summary { cursor: pointer; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>Entity の保存・入力チェック・時刻でつまずいた所</h1>
+<p class="meta">2026-11-29 作成 ／ Phase 3 課題K ／ 確認した構成：Java 21、Hibernate ORM 7.2.12、PostgreSQL 16</p>
+
+<div class="toc">
+<ol>
+  <li><a href="#callback">いつ呼ばれる？ <code>@PrePersist</code> と <code>@PreUpdate</code></a></li>
+  <li><a href="#id">保存前の <code>getId()</code> はなぜ null？</a></li>
+  <li><a href="#check-input">空白と null のチェック</a></li>
+  <li><a href="#tz">時刻が9時間ずれる仕組み</a></li>
+  <li><a href="#quiz">理解度チェック</a></li>
+</ol>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="callback">1. いつ呼ばれる？ <code>@PrePersist</code> と <code>@PreUpdate</code></h2>
+<div class="concept"><p><strong>新規保存では <code>@PrePersist</code> だけ、変更の保存では <code>@PreUpdate</code> だけ</strong>が呼ばれます。呼ぶタイミングを決めるのは、メソッド名ではなく<span class="term" tabindex="0" data-tooltip="クラスやメソッドに付ける、@ で始まる印">アノテーション</span>です。</p></div>
+<div class="tip"><p><strong>たとえ話：</strong>役所の窓口です。初めての届け出には「受付日」のハンコ係、内容の変更には「変更日」のハンコ係が出てきます。初回に、変更日のハンコ係は出てきません。</p></div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>したこと</th><th><code>onCreate</code>（<code>@PrePersist</code>）</th><th><code>onUpdated</code>（<code>@PreUpdate</code>）</th><th>呼ばれた時点</th></tr></thead>
+<tbody>
+<tr><td>新しいオブジェクトを保存した</td><td>呼ばれる</td><td>呼ばれない</td><td><code>persist()</code> を実行したとき</td></tr>
+<tr><td>読み込んで、値を変えて確定した</td><td>呼ばれない</td><td>呼ばれる</td><td><span class="term" tabindex="0" data-tooltip="まとめた DB 操作を確定すること">コミット</span>のとき</td></tr>
+<tr><td>読み込んで、何も変えずに確定した</td><td>呼ばれない</td><td>呼ばれない</td><td>—</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>persist()</code> は、<span class="term" tabindex="0" data-tooltip="DB とオブジェクトの橋渡しをする窓口（EntityManager）">JPA</span> に「このオブジェクトを保存して」と頼む命令です。<span class="term" tabindex="0" data-tooltip="DB の読み書きの窓口になるインターフェース。save() などを持つ">Repository</span> の <code>save()</code> も、新しいオブジェクトではこの命令を使います（<code>save()</code> 経由は、今回は実測していません）。</p>
+
+<h3><code>updatedAt</code> を新規保存でも入れる理由</h3>
+<p><code>V3</code> の SQL で、<code>updated_at</code> は <code>NOT NULL</code> です。新規保存では <code>onUpdated</code> が呼ばれないので、<code>onCreate</code> で入れないと <code>null</code> のままになり、<span class="term" tabindex="0" data-tooltip="SQL を実行してデータを追加する操作">INSERT</span> が失敗します。</p>
+<pre><code>ERROR: null value in column "updated_at" of relation "users"
+violates not-null constraint</code></pre>
+<p>このプロジェクトでは、<code>User</code> は <code>onCreate</code> の中で2つの値を入れ、<code>NotificationPreference</code> は <code>onCreate</code> から <code>onUpdated()</code> を呼んでいます。どちらでも値は入ります。後者の呼び出しは、普通のメソッド呼び出しです。</p>
+
+<!-- ============================================================ -->
+<h2 id="id">2. 保存前の <code>getId()</code> はなぜ null？</h2>
+<div class="concept"><p><strong><code>id</code> は、保存を頼んだときに番号が振られます。</strong>作っただけのオブジェクトには、まだ番号がありません。</p></div>
+<div class="tip"><p><strong>たとえ話：</strong>整理券です。窓口に行く前の人は「存在する」けれど、整理券の番号は持っていません。</p></div>
+
+<div class="flow">
+  <div class="box"><strong>① <code>User.of()</code></strong><br>オブジェクトはある<br><code>id = null</code></div>
+  <div class="arrow">→</div>
+  <div class="box mark"><strong>② <code>persist()</code></strong><br>DB の<span class="term" tabindex="0" data-tooltip="番号を順に払い出す DB の仕組み">シーケンス</span>から番号をもらう<br><code>id</code> に番号が入る<br>表にはまだ行が無い</div>
+  <div class="arrow">→</div>
+  <div class="box"><strong>③ コミット</strong><br>INSERT が確定し<br>表に行ができる</div>
+</div>
+
+<h3><code>user != null</code> と <code>user.getId() != null</code> は別の話</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>状態</th><th><code>user</code></th><th><code>user.getId()</code></th></tr></thead>
+<tbody>
+<tr><td>渡し忘れ</td><td><code>null</code></td><td>呼ぶと <code>NullPointerException</code></td></tr>
+<tr><td><code>User.of()</code> で作った直後</td><td>ある</td><td class="bad"><code>null</code>（例外は出ない）</td></tr>
+<tr><td><code>persist()</code> した後</td><td>ある</td><td>番号</td></tr>
+</tbody>
+</table>
+</div>
+<div class="danger">
+  <p><strong>静かに通ってしまう：</strong>保存前の <code>User</code> を <code>NotificationPreference.of()</code> に渡すと、<code>userId</code> に <code>null</code> が入ります。その場では何も起きず、保存したときに失敗します。</p>
+  <pre><code>ERROR: null value in column "user_id" of relation
+"notification_preferences" violates not-null constraint</code></pre>
+</div>
+<p>先に <code>User</code> を保存してから渡すと、<code>userId</code> に番号が入り、保存できます。</p>
+
+<!-- ============================================================ -->
+<h2 id="check-input">3. 空白と null のチェック</h2>
+<div class="concept"><p><strong>入口で弾くと、原因の分かる場所で失敗します。</strong>弾かないと、後の DB 保存や別の行で失敗して、原因を探すことになります。</p></div>
+
+<h3><code>isEmpty()</code> と <code>isBlank()</code></h3>
+<p>空白が何文字あっても、場合分けは要りません。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>文字列</th><th><code>isEmpty()</code>（長さが0か）</th><th><code>isBlank()</code>（空か、空白だけか）</th></tr></thead>
+<tbody>
+<tr><td><code>""</code></td><td>true</td><td>true</td></tr>
+<tr><td><code>"   "</code>（半角空白）</td><td class="bad">false</td><td>true</td></tr>
+<tr><td>全角の空白1文字</td><td class="bad">false</td><td>true</td></tr>
+<tr><td><code>" a "</code></td><td>false</td><td>false</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>null</code> には、どちらも呼べません。<code>userName == null || userName.isBlank()</code> の順で調べるのは、左が true なら右を実行しないためです。</p>
+
+<h3>null のときに出る例外</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>書き方</th><th>出る内容</th></tr></thead>
+<tbody>
+<tr><td>自分で <code>throw new NullPointerException("user")</code></td><td><code>java.lang.NullPointerException: user</code></td></tr>
+<tr><td><code>Objects.requireNonNull(値, "userName")</code></td><td><code>java.lang.NullPointerException: userName</code></td></tr>
+<tr><td>調べずに <code>Long</code> の null を <code>&lt;=</code> で比べた</td><td><code>NullPointerException: Cannot invoke "java.lang.Long.longValue()" because "observationPointId" is null</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>3行目は、Java が <code>Long</code> を <code>long</code> に変換しようとして出す例外です（<span class="term" tabindex="0" data-tooltip="Long などのクラスから long などの値を取り出す自動変換">アンボクシング</span>）。引数の型が <code>int</code> なら、そもそも <code>null</code> を渡すコードはコンパイルできません。</p>
+<div class="warning"><p><code>@throws</code> には、<strong>実際に投げる例外の型</strong>を、条件ごとに書きます。呼ぶ側は、それを見て捕まえる例外を決めます。</p></div>
+
+<!-- ============================================================ -->
+<h2 id="tz">4. 時刻が9時間ずれる仕組み</h2>
+<div class="concept"><p><code>notify_time</code>（<code>TIME</code>）と <code>LocalTime</code> は、<strong>時間帯を持たない「時計の時刻」</strong>です。ところが <code>jdbc.time_zone</code> を指定すると、読み書きのたびに時間帯の換算が入ります。</p></div>
+
+<div class="flow">
+  <div class="box"><strong>Java の時刻</strong><br>アプリの時間帯<br>（<span class="term" tabindex="0" data-tooltip="Java を実行する仕組み。時間帯の初期値は動かすパソコンやサーバーで決まる">JVM</span> の時間帯）の時刻とみなす</div>
+  <div class="arrow">⇄</div>
+  <div class="box mark"><strong>換算</strong><br>2つの時間帯が違うと<br>差の分だけ動く</div>
+  <div class="arrow">⇄</div>
+  <div class="box"><strong>DB の時刻</strong><br><code>jdbc.time_zone</code> の<br>時間帯の時刻とみなす</div>
+</div>
+<p>東京と UTC の差は9時間です。下の実測は、この仕組みで説明できます。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th><code>jdbc.time_zone</code></th><th>アプリの時間帯</th><th>SQL で入れた <code>07:00</code> を Java で読む</th><th>Java の <code>07:00</code> を保存した DB の値</th></tr></thead>
+<tbody>
+<tr><td><code>Asia/Tokyo</code>（今の設定）</td><td>東京</td><td>07:00</td><td>07:00</td></tr>
+<tr><td><code>Asia/Tokyo</code>（今の設定）</td><td>UTC</td><td class="bad">22:00</td><td class="bad">16:00</td></tr>
+<tr><td><code>UTC</code>（変更前の設定）</td><td>東京</td><td class="bad">16:00</td><td class="bad">22:00</td></tr>
+<tr><td><code>UTC</code>（変更前の設定）</td><td>UTC</td><td>07:00</td><td>07:00</td></tr>
+<tr><td>指定なし</td><td>東京</td><td>07:00</td><td>07:00</td></tr>
+<tr><td>指定なし</td><td>UTC</td><td>07:00</td><td>07:00</td></tr>
+</tbody>
+</table>
+</div>
+<div class="tip"><p><strong>読み方：</strong>2つの時間帯が同じなら合い、違うとずれます。指定なしは、確かめた2つの時間帯のどちらでも合いました。</p></div>
+<div class="warning"><p><strong>気づきにくい点：</strong>アプリが保存して、アプリが読み戻すだけだと、行きと帰りのずれが打ち消し合います。SQL で入れた値（<code>V4</code> の初期データ）や、DB を直接見たときに食い違いが出ます。</p></div>
+<p>観測時刻のような「時点」（<code>TIMESTAMPTZ</code> と <code>Instant</code>）の保存値は、<code>Asia/Tokyo</code> の指定と指定なしの比較では変わりませんでした。どの設定にするかは、アプリを動かす場所の時間帯も考えて決めてください。</p>
+
+<!-- ============================================================ -->
+<h2 id="quiz">5. 理解度チェック</h2>
+<details><summary>Q1. 新しい <code>User</code> を保存するとき、<code>@PreUpdate</code> のメソッドは呼ばれますか。</summary>
+  <p>呼ばれません。新規保存で呼ばれるのは <code>@PrePersist</code> だけです。</p></details>
+<details><summary>Q2. <code>persist()</code> の直後、コミットの前に <code>id</code> はありますか。表に行はありますか。</summary>
+  <p><code>id</code> には番号が入っています。表の行は、まだありません。</p></details>
+<details><summary>Q3. <code>user</code> が null でないことを調べれば、<code>userId</code> は必ず入りますか。</summary>
+  <p>入りません。保存前の <code>User</code> は、<code>getId()</code> が null を返します。</p></details>
+<details><summary>Q4. <code>"   ".isEmpty()</code> と <code>"   ".isBlank()</code> は、それぞれ何を返しますか。</summary>
+  <p><code>isEmpty()</code> は false、<code>isBlank()</code> は true です。</p></details>
+<details><summary>Q5. <code>jdbc.time_zone: Asia/Tokyo</code> のアプリを UTC のサーバーで動かすと、DB の <code>07:00</code> はどう読めますか。</summary>
+  <p><code>22:00</code> です。</p></details>
+
+<h2>次にやること</h2>
+<ul>
+  <li><code>NotificationPreference</code> のコードに残っている <code>TODO:</code> を、2章と3章を見ながら考える。</li>
+  <li>時刻の設定をどうするか、4章の表を見て理由と一緒に決める。</li>
+  <li>関連：<a href="2026-11-29_DB型とJava型の対応表.html">DB の列の型と Java の型の対応表</a>、<a href="2026-11-28_外部キーの持ち方.html">外部キーの持ち方</a></li>
+  <li>公式：<a href="https://jakarta.ee/specifications/persistence/3.2/">Jakarta Persistence 3.2 仕様</a></li>
+</ul>
+
+<h2>更新履歴</h2>
+<ul><li>2026-11-29：新規作成</li></ul>
+
+</body>
+</html>
