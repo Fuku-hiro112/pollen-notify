@@ -19,7 +19,7 @@ spring:
       hibernate:
         format_sql: true
         jdbc:
-          time_zone: UTC          # TIMESTAMPTZ を UTC で扱う
+          time_zone: Asia/Tokyo   # TIMESTAMPTZ を JST で扱う
     show-sql: true                # 学習用：実行SQLをログ出力
 
   flyway:
