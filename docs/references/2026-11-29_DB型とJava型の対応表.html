@@ -72,7 +72,7 @@
 </div>
 
 <h2 id="table">2. 対応表</h2>
-<p>左に緑の線がある行は、このプロジェクトの SQL（V1〜V3）で使っている型です。表の全行は、起動時の<span class="term" tabindex="0" data-tooltip="ddl-auto: validate。Entity と DB の表が合っているかを起動時に調べる設定">検証</span>を通り、保存した値と読み戻した値が合うことを確かめました。値が変わる組み合わせ（<code>CHAR(n)</code>、<code>TIMETZ</code>）は、<a href="#trap">4章</a>に分けています。</p>
+<p>左に緑の線がある行は、このプロジェクトの SQL（V1〜V3）で使っている型です。表の全行は、起動時の<span class="term" tabindex="0" data-tooltip="ddl-auto: validate。Entity と DB の表が合っているかを起動時に調べる設定">検証</span>を通り、試した値では、保存した値と読み戻した値が合うことを確かめました。型によっては表し方が変わります（表の注意の欄）。値そのものが食い違う <code>CHAR(n)</code> と <code>TIMETZ</code> は、<a href="#trap">4章</a>に分けています。</p>
 
 <div class="table-wrap">
 <table>
@@ -85,7 +85,7 @@
 <tr class="used"><td><code>BIGINT</code></td><td><code>long</code></td><td><code>Long</code></td><td>外部キー（<code>user_id</code> など）</td></tr>
 <tr class="used"><td><code>BIGSERIAL</code></td><td><code>long</code></td><td><code>Long</code></td><td>自動採番の <code>BIGINT</code>。主キーは <code>Long</code></td></tr>
 <tr class="group"><td colspan="4">小数・真偽</td></tr>
-<tr class="used"><td><code>NUMERIC(p, s)</code></td><td><code>BigDecimal</code></td><td><code>BigDecimal</code></td><td><code>@Column(precision = p, scale = s)</code></td></tr>
+<tr class="used"><td><code>NUMERIC(p, s)</code></td><td><code>BigDecimal</code></td><td><code>BigDecimal</code></td><td><code>@Column(precision = p, scale = s)</code>。小数の桁は列に合わせて返る（<code>1.5</code> → <code>1.500000</code>）。比較は <code>compareTo</code></td></tr>
 <tr><td><code>REAL</code></td><td><code>float</code></td><td><code>Float</code></td><td>誤差が出る型</td></tr>
 <tr><td><code>DOUBLE PRECISION</code></td><td><code>double</code></td><td><code>Double</code></td><td>誤差が出る型</td></tr>
 <tr><td><code>BOOLEAN</code></td><td><code>boolean</code></td><td><code>Boolean</code></td><td></td></tr>
@@ -98,11 +98,11 @@
 <tr><td><code>DATE</code></td><td><code>LocalDate</code></td><td><code>LocalDate</code></td><td></td></tr>
 <tr class="used"><td><code>TIME</code></td><td><code>LocalTime</code></td><td><code>LocalTime</code></td><td><code>notify_time</code>。下の注意を参照</td></tr>
 <tr><td><code>TIMESTAMP</code></td><td><code>LocalDateTime</code></td><td><code>LocalDateTime</code></td><td>時間帯の情報を持たない</td></tr>
-<tr class="used"><td><code>TIMESTAMPTZ</code></td><td><code>Instant</code></td><td><code>Instant</code></td><td><code>created_at</code> など。<code>OffsetDateTime</code> も使える（同じ時点を表すが、時差の表し方は変わることがある）</td></tr>
+<tr class="used"><td><code>TIMESTAMPTZ</code></td><td><code>Instant</code></td><td><code>Instant</code></td><td><code>created_at</code> など。<code>OffsetDateTime</code> も使える（同じ時点を表すが、時差の表し方は変わることがある）。マイクロ秒より細かい値は丸められる</td></tr>
 <tr class="group"><td colspan="4">その他</td></tr>
 <tr><td><code>UUID</code></td><td><code>UUID</code></td><td><code>UUID</code></td><td></td></tr>
 <tr><td><code>BYTEA</code></td><td><code>byte[]</code></td><td><code>byte[]</code></td><td></td></tr>
-<tr><td><code>JSONB</code></td><td><code>String</code></td><td><code>String</code></td><td><code>@JdbcTypeCode(SqlTypes.JSON)</code> が必要</td></tr>
+<tr><td><code>JSONB</code></td><td><code>String</code></td><td><code>String</code></td><td><code>@JdbcTypeCode(SqlTypes.JSON)</code> が必要。項目の順や空白が変わって返る</td></tr>
 <tr><td><code>INTERVAL</code></td><td><code>Duration</code></td><td><code>Duration</code></td><td><code>@JdbcTypeCode(SqlTypes.INTERVAL_SECOND)</code> が必要</td></tr>
 <tr><td><code>INTEGER[]</code></td><td><code>Integer[]</code></td><td><code>Integer[]</code></td><td></td></tr>
 </tbody>
