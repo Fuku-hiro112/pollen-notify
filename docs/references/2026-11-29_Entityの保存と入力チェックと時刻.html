@@ -98,14 +98,14 @@ violates not-null constraint</code></pre>
 <table>
 <thead><tr><th>状態</th><th><code>user</code></th><th><code>user.getId()</code></th></tr></thead>
 <tbody>
-<tr><td>渡し忘れ</td><td><code>null</code></td><td>呼ぶと <code>NullPointerException</code></td></tr>
+<tr><td>渡し忘れ</td><td><code>null</code></td><td>呼ぶと <code>NullPointerException</code>（Java の決まり。今回は実測していません）</td></tr>
 <tr><td><code>User.of()</code> で作った直後</td><td>ある</td><td class="bad"><code>null</code>（例外は出ない）</td></tr>
 <tr><td><code>persist()</code> した後</td><td>ある</td><td>番号</td></tr>
 </tbody>
 </table>
 </div>
 <div class="danger">
-  <p><strong>静かに通ってしまう：</strong>保存前の <code>User</code> を <code>NotificationPreference.of()</code> に渡すと、<code>userId</code> に <code>null</code> が入ります。その場では何も起きず、保存したときに失敗します。</p>
+  <p><strong>静かに通ってしまう（入口で <code>id</code> を調べない場合）：</strong>保存前の <code>User</code> を <code>NotificationPreference.of()</code> に渡すと、<code>userId</code> に <code>null</code> が入ります。その場では何も起きず、保存したときに失敗します。</p>
   <pre><code>ERROR: null value in column "user_id" of relation
 "notification_preferences" violates not-null constraint</code></pre>
 </div>
@@ -128,7 +128,7 @@ violates not-null constraint</code></pre>
 </tbody>
 </table>
 </div>
-<p><code>null</code> には、どちらも呼べません。<code>userName == null || userName.isBlank()</code> の順で調べるのは、左が true なら右を実行しないためです。</p>
+<p><code>null</code> には、どちらも呼べません（Java の決まり。今回は実測していません）。<code>userName == null || userName.isBlank()</code> の順で調べるのは、左が true なら右を実行しないためです。</p>
 
 <h3>null のときに出る例外</h3>
 <div class="table-wrap">
@@ -141,7 +141,7 @@ violates not-null constraint</code></pre>
 </tbody>
 </table>
 </div>
-<p>3行目は、Java が <code>Long</code> を <code>long</code> に変換しようとして出す例外です（<span class="term" tabindex="0" data-tooltip="Long などのクラスから long などの値を取り出す自動変換">アンボクシング</span>）。引数の型が <code>int</code> なら、そもそも <code>null</code> を渡すコードはコンパイルできません。</p>
+<p>3行目は、Java が <code>Long</code> を <code>long</code> に変換しようとして出す例外です（<span class="term" tabindex="0" data-tooltip="Long などのクラスから long などの値を取り出す自動変換">アンボクシング</span>）。引数の型が <code>int</code> なら、そもそも <code>null</code> を渡すコードはコンパイルできません（Java の決まり。今回は実測していません）。</p>
 <div class="warning"><p><code>@throws</code> には、<strong>実際に投げる例外の型</strong>を、条件ごとに書きます。呼ぶ側は、それを見て捕まえる例外を決めます。</p></div>
 
 <!-- ============================================================ -->
