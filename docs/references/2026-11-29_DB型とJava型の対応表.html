@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>DB の列の型と Java の型の対応表</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { background-color: #FBFAF7; color: #1F2530; }
+  body { font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+         max-width: 900px; margin: 0 auto; padding: 2rem 1rem; line-height: 1.8; font-size: 16px; }
+  h1 { border-bottom: 3px solid #1d4ed8; padding-bottom: 0.5rem; line-height: 1.4; }
+  h2 { border-left: 5px solid #1d4ed8; padding-left: 0.6rem; margin-top: 2.8rem; }
+  a { color: #1d4ed8; }
+  .meta { color: #5A6472; font-size: 0.9rem; }
+  .term { border-bottom: 1px dotted #1d4ed8; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tooltip); position: absolute; left: 0; top: 1.8em; z-index: 10;
+    width: max-content; max-width: min(18rem, 70vw); background: #1e293b; color: #f1f5f9;
+    padding: 0.5rem 0.7rem; border-radius: 4px; font-size: 0.85rem; line-height: 1.6; font-weight: normal; }
+  .concept, .warning, .danger, .tip { padding: 0.8rem 1rem; margin: 1rem 0; border-radius: 4px; }
+  .concept { background: #ecfdf5; border-left: 4px solid #059669; }
+  .warning { background: #fef3c7; border-left: 4px solid #d97706; }
+  .danger { background: #fee2e2; border-left: 4px solid #dc2626; }
+  .tip { background: #f5f3ff; border-left: 4px solid #7c3aed; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; background: #FFFFFF; }
+  th, td { border: 1px solid #D8DCD4; padding: 0.4rem 0.7rem; text-align: left; vertical-align: top; }
+  th { background: #eef0ea; }
+  tr.group td { background: #eff6ff; font-weight: bold; }
+  tr.used td:first-child { border-left: 5px solid #059669; }
+  code { background: #eef0ea; padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.9em; }
+  pre { background: #1e293b; color: #f1f5f9; padding: 1rem; border-radius: 6px; overflow-x: auto; line-height: 1.6; }
+  pre code { background: transparent; color: inherit; padding: 0; }
+  .toc { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.6rem 1.5rem; border-radius: 6px; }
+  .flow { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 1rem 0; }
+  .box { background: #FFFFFF; border: 2px solid #2563eb; border-radius: 6px; padding: 0.5rem 0.9rem; }
+  details { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.7rem 1rem; border-radius: 4px; margin: 0.6rem 0; }
+  summary { cursor: pointer; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>DB の列の型と Java の型の対応表</h1>
+<p class="meta">2026-11-29 作成 ／ 確認した構成：Hibernate ORM 7.2.12 ＋ PostgreSQL 16、<code>jdbc.time_zone: Asia/Tokyo</code>、アプリの時間帯は東京</p>
+
+<div class="toc">
+<ol>
+  <li><a href="#rule">読み方：型は2段階で決める</a></li>
+  <li><a href="#table">対応表</a></li>
+  <li><a href="#ng">起動で止まる組み合わせ</a></li>
+  <li><a href="#trap">起動は通るのに危ない組み合わせ</a></li>
+  <li><a href="#check">理解度チェック</a></li>
+</ol>
+</div>
+
+<h2 id="rule">1. 読み方：型は2段階で決める</h2>
+<div class="flow">
+  <div class="box">① SQL の型を見る<br><code>INTEGER</code> なら <code>int</code> の仲間<br><code>BIGINT</code> なら <code>long</code> の仲間</div>
+  <div>→</div>
+  <div class="box">② NULL を許すか見る<br><code>NOT NULL</code> → <code>int</code> / <code>long</code><br>NULL 可 → <code>Integer</code> / <code>Long</code></div>
+</div>
+
+<div class="concept">
+  <p><span class="term" tabindex="0" data-tooltip="int や long のような、値そのものを持つ型。null を入れられない"><strong>プリミティブ型</strong></span>（<code>int</code>）は <code>null</code> を持てません。<span class="term" tabindex="0" data-tooltip="Integer や Long のような、プリミティブ型を包んだクラス。null を持てる"><strong>ラッパー型</strong></span>（<code>Integer</code>）は持てます。</p>
+  <p>NULL が入った列をプリミティブ型で読むと、<code>NullPointerException</code> になります。起動時の検証は、これを見つけません。</p>
+</div>
+
+<div class="tip">
+  <p><strong>例外：主キー <code>id</code> は <code>NOT NULL</code> でも <code>Long</code> にします。</strong>保存する前は番号が決まっていないので、<code>null</code> を「まだ保存していない」の意味で使うためです。</p>
+</div>
+
+<h2 id="table">2. 対応表</h2>
+<p>左に緑の線がある行は、このプロジェクトの SQL（V1〜V3）で使っている型です。表の全行は、起動時の<span class="term" tabindex="0" data-tooltip="ddl-auto: validate。Entity と DB の表が合っているかを起動時に調べる設定">検証</span>を通り、保存して読み戻せることを確かめました。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>SQL の型</th><th>Java（NOT NULL）</th><th>Java（NULL 可）</th><th>追加で必要な指定・注意</th></tr></thead>
+<tbody>
+<tr class="group"><td colspan="4">整数</td></tr>
+<tr><td><code>SMALLINT</code></td><td><code>short</code></td><td><code>Short</code></td><td></td></tr>
+<tr class="used"><td><code>INTEGER</code></td><td><code>int</code></td><td><code>Integer</code></td><td><code>pollen_count</code>、<code>notify_pollen_count</code></td></tr>
+<tr><td><code>SERIAL</code></td><td><code>int</code></td><td><code>Integer</code></td><td>自動採番の <code>INTEGER</code></td></tr>
+<tr class="used"><td><code>BIGINT</code></td><td><code>long</code></td><td><code>Long</code></td><td>外部キー（<code>user_id</code> など）</td></tr>
+<tr class="used"><td><code>BIGSERIAL</code></td><td><code>long</code></td><td><code>Long</code></td><td>自動採番の <code>BIGINT</code>。主キーは <code>Long</code></td></tr>
+<tr class="group"><td colspan="4">小数・真偽</td></tr>
+<tr class="used"><td><code>NUMERIC(p, s)</code></td><td><code>BigDecimal</code></td><td><code>BigDecimal</code></td><td><code>@Column(precision = p, scale = s)</code></td></tr>
+<tr><td><code>REAL</code></td><td><code>float</code></td><td><code>Float</code></td><td>誤差が出る型</td></tr>
+<tr><td><code>DOUBLE PRECISION</code></td><td><code>double</code></td><td><code>Double</code></td><td>誤差が出る型</td></tr>
+<tr><td><code>BOOLEAN</code></td><td><code>boolean</code></td><td><code>Boolean</code></td><td></td></tr>
+<tr class="group"><td colspan="4">文字</td></tr>
+<tr class="used"><td><code>VARCHAR(n)</code></td><td><code>String</code></td><td><code>String</code></td><td><code>@Column(length = n)</code></td></tr>
+<tr><td><code>TEXT</code></td><td><code>String</code></td><td><code>String</code></td><td></td></tr>
+<tr><td><code>CHAR(1)</code></td><td><code>char</code></td><td><code>Character</code></td><td><code>@Column(length = 1)</code></td></tr>
+<tr><td><code>CHAR(n)</code></td><td><code>String</code></td><td><code>String</code></td><td><code>@JdbcTypeCode(SqlTypes.CHAR)</code> が必要</td></tr>
+<tr><td><code>VARCHAR(n)</code>（選択肢）</td><td>enum</td><td>enum</td><td><code>@Enumerated(EnumType.STRING)</code></td></tr>
+<tr class="group"><td colspan="4">日付・時刻</td></tr>
+<tr><td><code>DATE</code></td><td><code>LocalDate</code></td><td><code>LocalDate</code></td><td></td></tr>
+<tr class="used"><td><code>TIME</code></td><td><code>LocalTime</code></td><td><code>LocalTime</code></td><td><code>notify_time</code>。下の注意を参照</td></tr>
+<tr><td><code>TIMETZ</code></td><td><code>OffsetTime</code></td><td><code>OffsetTime</code></td><td>時差の表し方は保たれない（<code>07:00+09:00</code> が <code>22:00Z</code> で返る）</td></tr>
+<tr><td><code>TIMESTAMP</code></td><td><code>LocalDateTime</code></td><td><code>LocalDateTime</code></td><td>時間帯の情報を持たない</td></tr>
+<tr class="used"><td><code>TIMESTAMPTZ</code></td><td><code>Instant</code></td><td><code>Instant</code></td><td><code>created_at</code> など。<code>OffsetDateTime</code> も使える</td></tr>
+<tr class="group"><td colspan="4">その他</td></tr>
+<tr><td><code>UUID</code></td><td><code>UUID</code></td><td><code>UUID</code></td><td></td></tr>
+<tr><td><code>BYTEA</code></td><td><code>byte[]</code></td><td><code>byte[]</code></td><td></td></tr>
+<tr><td><code>JSONB</code></td><td><code>String</code></td><td><code>String</code></td><td><code>@JdbcTypeCode(SqlTypes.JSON)</code> が必要</td></tr>
+<tr><td><code>INTERVAL</code></td><td><code>Duration</code></td><td><code>Duration</code></td><td><code>@JdbcTypeCode(SqlTypes.INTERVAL_SECOND)</code> が必要</td></tr>
+<tr><td><code>INTEGER[]</code></td><td><code>Integer[]</code></td><td><code>Integer[]</code></td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><code>@JdbcTypeCode</code> は <code>org.hibernate.annotations</code>、<code>SqlTypes</code> は <code>org.hibernate.type</code> にあります。Hibernate 専用の指定です。</p>
+
+<div class="warning">
+  <p><strong><code>TIME</code> の注意（今の設定）：</strong><code>jdbc.time_zone: Asia/Tokyo</code> のままだと、<code>07:00</code> が <code>07:00</code> で読めるのは、アプリの時間帯が東京のときだけです。UTC の環境では、<code>07:00</code> が <code>22:00</code> になります。</p>
+</div>
+
+<p>この表に無い型（金額 <code>MONEY</code>、範囲型、図形、ネットワークアドレス、<code>XML</code>、<code>CREATE TYPE</code> で作る型など）は、確認していません。</p>
+
+<h2 id="ng">3. 起動で止まる組み合わせ</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>SQL の型</th><th>Java の型</th><th>例外にある <code>found</code> / <code>expecting</code></th></tr></thead>
+<tbody>
+<tr><td><code>INTEGER</code></td><td><code>Long</code></td><td><code>int4</code> / <code>bigint</code></td></tr>
+<tr><td><code>TIME</code></td><td><code>String</code></td><td><code>time</code> / <code>varchar(255)</code></td></tr>
+<tr><td><code>NUMERIC(9, 6)</code></td><td><code>Double</code></td><td><code>numeric</code> / <code>float(53)</code></td></tr>
+<tr><td><code>CHAR(3)</code></td><td><code>String</code>（指定なし）</td><td><code>bpchar</code> / <code>varchar(3)</code></td></tr>
+<tr><td><code>JSONB</code></td><td><code>String</code>（指定なし）</td><td><code>jsonb</code> / <code>varchar(255)</code></td></tr>
+<tr><td><code>INTERVAL</code></td><td><code>Duration</code>（指定なし）</td><td><code>interval</code> / <code>numeric(21,0)</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>例外の読み方：<code>found</code> が DB の実際の型、<code>expecting</code> が Java の型から期待した型です。</p>
+<pre><code>Schema validation: wrong column type encountered in column [notify_pollen_count]
+in table [notification_preferences]; found [int4 (Types#INTEGER)],
+but expecting [bigint (Types#BIGINT)]</code></pre>
+
+<h2 id="trap">4. 起動は通るのに危ない組み合わせ</h2>
+<div class="danger">
+  <p><strong><code>BIGINT</code> を <code>Integer</code> で受ける：</strong>起動します。<code>int</code> の範囲を超える値（例：<code>9000000000</code>）を読んだ時点で、例外になります。</p>
+</div>
+<div class="danger">
+  <p><strong><code>TIMESTAMPTZ</code> を <code>LocalDateTime</code> で受ける：</strong>起動します。同じ <code>00:00+00</code> の値が、東京の環境では <code>09:00</code>、UTC の環境では <code>00:00</code> になります。時点を表す列は <code>Instant</code> にします。</p>
+</div>
+
+<h2 id="check">5. 理解度チェック</h2>
+<details>
+  <summary>Q1. <code>BIGINT NOT NULL</code> の外部キーの列は、<code>int</code> と <code>long</code> のどちらで受けますか。</summary>
+  <p><code>long</code>（または <code>Long</code>）です。<code>int</code> は <code>INTEGER</code> の仲間です。</p>
+</details>
+<details>
+  <summary>Q2. NULL を許す <code>INTEGER</code> の列を <code>int</code> で受けると、いつ何が起きますか。</summary>
+  <p>起動はしますが、NULL の入った行を読んだときに <code>NullPointerException</code> になります。</p>
+</details>
+<details>
+  <summary>Q3. 起動時の検証を通れば、型は正しいと言えますか。</summary>
+  <p>言えません。<code>BIGINT</code> と <code>Integer</code> のように、通っても後で壊れる組み合わせがあります。</p>
+</details>
+
+<h2>次にやること</h2>
+<ul>
+  <li>V1〜V3 の列を1つずつ、この表と Entity で見比べる。</li>
+  <li>関連：<a href="2026-11-28_外部キーの持ち方.html">外部キーの持ち方（@ManyToOne と Long）</a>、<a href="2026-11-23_使用アノテーション説明書.html#jpa-args">使用アノテーション説明書 4-1</a></li>
+  <li>公式：<a href="https://jakarta.ee/specifications/persistence/3.2/">Jakarta Persistence 3.2 仕様</a></li>
+</ul>
+
+<h2>更新履歴</h2>
+<ul>
+  <li>2026-11-29：新規作成</li>
+</ul>
+
+</body>
+</html>
