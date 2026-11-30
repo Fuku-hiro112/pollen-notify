@@ -130,6 +130,39 @@ violates not-null constraint</code></pre>
 </div>
 <p><code>null</code> には、どちらも呼べません（Java の決まり。今回は実測していません）。<code>userName == null || userName.isBlank()</code> の順で調べるのは、左が true なら右を実行しないためです。</p>
 
+<h3 id="length">文字数の数え方：<code>length()</code> と <code>codePointCount()</code></h3>
+<div class="concept"><p>DB の <code>VARCHAR(64)</code> と同じ数え方をするのは、<strong><code>codePointCount()</code></strong> です。<code>length()</code> は、絵文字などを2と数えます。</p></div>
+<div class="tip"><p><strong>たとえ話：</strong><span class="term" tabindex="0" data-tooltip="Unicode で、1つ1つの文字や記号に振られた番号">コードポイント</span>は「部品」の数です。<code>length()</code> は部品を入れる箱の数で、大きい部品は箱を2つ使います。DB は部品の数を数えます。</p></div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>文字（見た目は1つ）</th><th><code>length()</code></th><th><code>codePointCount()</code></th></tr></thead>
+<tbody>
+<tr><td><code>a</code>、<code>花</code></td><td>1</td><td>1</td></tr>
+<tr><td>&#x1F600;（絵文字）</td><td class="bad">2</td><td>1</td></tr>
+<tr><td>か + 濁点の部品（結合する文字）</td><td>2</td><td class="bad">2</td></tr>
+<tr><td>&#x1F1EF;&#x1F1F5;（国旗）</td><td class="bad">4</td><td class="bad">2</td></tr>
+<tr><td>&#x1F468;&#x200D;&#x1F469;&#x200D;&#x1F467;（家族の絵文字）</td><td class="bad">8</td><td class="bad">5</td></tr>
+</tbody>
+</table>
+</div>
+<p>数え方は、次のように書きます。2つの引数は「どこから、どこまでを数えるか」です。</p>
+<pre><code>name.codePointCount(0, name.length())</code></pre>
+<h3>DB が受け付ける長さとの比較</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>入れた名前</th><th><code>length()</code></th><th>コードポイント数</th><th><code>User.of()</code></th><th>DB（<code>VARCHAR(64)</code>）</th></tr></thead>
+<tbody>
+<tr><td><code>a</code> × 64 / × 65</td><td>64 / 65</td><td>64 / 65</td><td>通る / 弾く</td><td>入る / 入らない</td></tr>
+<tr><td>絵文字 × 33</td><td>66</td><td>33</td><td>通る</td><td>入る</td></tr>
+<tr><td>絵文字 × 64 / × 65</td><td>128 / 130</td><td>64 / 65</td><td>通る / 弾く</td><td>入る / 入らない</td></tr>
+<tr><td>か＋濁点 × 32 / × 33</td><td>64 / 66</td><td>64 / 66</td><td>通る / 弾く</td><td>入る / 入らない</td></tr>
+<tr><td>国旗 × 32 / × 33</td><td>128 / 132</td><td>64 / 66</td><td>通る / 弾く</td><td>入る / 入らない</td></tr>
+<tr><td>家族の絵文字 × 12 / × 13</td><td>96 / 104</td><td>60 / 65</td><td>通る / 弾く</td><td>入る / 入らない</td></tr>
+</tbody>
+</table>
+</div>
+<div class="warning"><p><strong>「見た目の文字数」とは違います：</strong>国旗や家族の絵文字は、1つに見えても複数のコードポイントです。<code>codePointCount()</code> は DB の上限に合わせる数え方で、人が数える文字数ではありません。確認した DB は、文字コードが UTF-8 の PostgreSQL 16 です。</p></div>
+
 <h3>null のときに出る例外</h3>
 <div class="table-wrap">
 <table>
@@ -187,6 +220,9 @@ violates not-null constraint</code></pre>
 <details><summary>Q5. <code>jdbc.time_zone: Asia/Tokyo</code> のアプリを UTC のサーバーで動かすと、DB の <code>07:00</code> はどう読めますか。</summary>
   <p><code>22:00</code> です。</p></details>
 
+<details><summary>Q6. <code>VARCHAR(64)</code> の上限に合わせて名前の長さを調べるには、どちらを使いますか。</summary>
+  <p><code>codePointCount()</code> です。<code>length()</code> は、絵文字を2と数えます。</p></details>
+
 <h2>次にやること</h2>
 <ul>
   <li><code>NotificationPreference</code> のコードに残っている <code>TODO:</code> を、2章と3章を見ながら考える。</li>
@@ -196,7 +232,7 @@ violates not-null constraint</code></pre>
 </ul>
 
 <h2>更新履歴</h2>
-<ul><li>2026-11-29：新規作成</li></ul>
+<ul><li>2026-11-29：新規作成</li><li>2026-11-30：3章に「文字数の数え方」を追加</li></ul>
 
 </body>
 </html>
