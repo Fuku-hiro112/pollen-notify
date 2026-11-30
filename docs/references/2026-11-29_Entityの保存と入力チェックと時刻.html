@@ -174,7 +174,22 @@ violates not-null constraint</code></pre>
 </tbody>
 </table>
 </div>
-<p>3行目は、Java が <code>Long</code> を <code>long</code> に変換しようとして出す例外です（<span class="term" tabindex="0" data-tooltip="Long などのクラスから long などの値を取り出す自動変換">アンボクシング</span>）。引数の型が <code>int</code> なら、そもそも <code>null</code> を渡すコードはコンパイルできません（Java の決まり。今回は実測していません）。</p>
+<p>3行目は、Java が <code>Long</code> を <code>long</code> に変換しようとして出す例外です（<span class="term" tabindex="0" data-tooltip="Long などのクラスから long などの値を取り出す自動変換">アンボクシング</span>）。引数の型が <code>int</code> の場合は、<a href="#int-null">次の節</a>のとおりです。</p>
+<h3 id="int-null"><code>int</code> の引数に null チェックが要らない理由</h3>
+<div class="concept"><p><strong><code>int</code> には <code>null</code> が入らない</strong>ので、<code>of()</code> の中に <code>null</code> が届くことがありません。<code>NotificationPreference.of()</code> では、<code>int notifyPollenCount</code> は調べず、<code>Long observationPointId</code> は調べます。</p></div>
+<div class="tip"><p><strong>たとえ話：</strong><code>int</code> は「必ず数字を書く欄」、<code>Long</code> や <code>Integer</code> は「空欄のまま出せる欄」です。必ず数字が書かれる欄には、空欄の確認が要りません。</p></div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>書いたこと</th><th>結果</th></tr></thead>
+<tbody>
+<tr><td><code>of(null)</code>（引数が <code>int</code>）</td><td>コンパイルできない：<code>incompatible types: &lt;null&gt; cannot be converted to int</code></td></tr>
+<tr><td><code>if (count == null)</code>（<code>count</code> が <code>int</code>）</td><td>コンパイルできない：<code>bad operand types for binary operator '=='</code></td></tr>
+<tr><td>null が入った <code>Integer</code> の変数を、<code>int</code> の引数に渡す</td><td class="bad">コンパイルは通る。実行時に、<strong><code>of()</code> に入る前の呼び出し元</strong>で <code>NullPointerException: Cannot invoke "java.lang.Integer.intValue()" ...</code></td></tr>
+</tbody>
+</table>
+</div>
+<div class="warning"><p><strong>3行目に注意：</strong>null の心配が消えるのではなく、<strong>呼ぶ側の責任</strong>になります。<code>of()</code> の中では調べられません。あとで画面や API から値を受け取るとき（課題M）は、値が届かない場合をどこで調べるかを決めます。</p></div>
+
 <div class="warning"><p><code>@throws</code> には、<strong>実際に投げる例外の型</strong>を、条件ごとに書きます。呼ぶ側は、それを見て捕まえる例外を決めます。</p></div>
 
 <!-- ============================================================ -->
@@ -223,6 +238,9 @@ violates not-null constraint</code></pre>
 <details><summary>Q6. <code>VARCHAR(64)</code> の上限に合わせて名前の長さを調べるには、どちらを使いますか。</summary>
   <p><code>codePointCount()</code> です。<code>length()</code> は、絵文字を2と数えます。</p></details>
 
+<details><summary>Q7. <code>int</code> の引数を <code>of()</code> の中で null チェックしないのはなぜですか。</summary>
+  <p><code>int</code> は null を持てないからです。<code>== null</code> と書くとコンパイルできません。null の <code>Integer</code> を渡した場合は、呼び出し元で例外になります。</p></details>
+
 <h2>次にやること</h2>
 <ul>
   <li><code>NotificationPreference</code> のコードに残っている <code>TODO:</code> を、2章と3章を見ながら考える。</li>
@@ -232,7 +250,7 @@ violates not-null constraint</code></pre>
 </ul>
 
 <h2>更新履歴</h2>
-<ul><li>2026-11-29：新規作成</li><li>2026-11-30：3章に「文字数の数え方」を追加</li></ul>
+<ul><li>2026-11-29：新規作成</li><li>2026-11-30：3章に「文字数の数え方」を追加</li><li>2026-11-30：3章に「<code>int</code> の引数に null チェックが要らない理由」を追加</li></ul>
 
 </body>
 </html>
