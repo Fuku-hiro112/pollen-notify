@@ -40,7 +40,7 @@ public class User {
     @PrePersist
     void onCreate() {
         this.createdAt = Instant.now();
-        this.updatedAt = Instant.now();
+        onUpdated();
     }
 
     @PreUpdate
@@ -52,16 +52,15 @@ public class User {
      * ユーザーを作る(生成の入口)。コンストラクタは外から呼べないので、作成はここを通す。
      *
      * @param userName ユーザー名
+     * @return User ユーザー
      * @throws IllegalArgumentException {@code userName} がNull/空白,64文字より大きいとき
      */
     public static User of(String userName) {
-        // TODO:65文字以上のときのメッセージが「blank or null」→ 原因は長さなので、ログを読んだ人が空の入力を疑ってしまう
-        // TODO:(任意) length() は絵文字を2と数える → 33文字の絵文字名は弾かれるが、DB の VARCHAR(64) は64文字まで入る。文字数を数える別の String のメソッドがある
         if (userName == null || userName.isBlank()) {
             throw new IllegalArgumentException("userName is blank or null");
-        }else if (userName.length() > 64){
+        }else if (userName.codePointCount(0, userName.length()) > 64){ // MEMO:絵文字・特殊文字を含めて正確に数える方法
             // users.user_nameはVARCHAR(64)のため、６４文字より大きい場合はエラー
-            throw new IllegalArgumentException("userName is blank or null");
+            throw new IllegalArgumentException("userName must be 64 characters or less");
         }
         User user = new User();
         user.userName = userName;

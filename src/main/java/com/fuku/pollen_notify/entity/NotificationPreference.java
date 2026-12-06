@@ -28,7 +28,7 @@ public class NotificationPreference {
     @Column
     private Long id;
 
-    @Column(name = "user_id",nullable = false)
+    @Column(name = "user_id",nullable = false,unique = true)
     private Long userId;
 
     @Column(name = "observation_point_id",nullable=false)
@@ -65,19 +65,24 @@ public class NotificationPreference {
      * @param observationPointId 地点ID
      * @param notifyPollenCount 通知花粉数
      * @param notifyTime 通知時間
+     * @return NotificationPreference 通知設定
      * @throws IllegalArgumentException
-     *              <p>{@code observationPointId} が0以下のとき </p>
-     *              <p>@code notifyPollenCount} が0以下のとき </p>
-     * @throws  NullPointerException
-     *              <p>{@code user} がNullのとき </p>
-     *              <p>{@code notifyTime} がNullのとき </p>
+     *          <ul>
+     *              <li>{@code observationPointId} が0以下のとき </li>
+     *              <li>{@code notifyPollenCount} が0以下のとき </li>
+     *              <li>{@code user.getId()} がNullのとき</li>
+     *          </ul>
+     * @throws NullPointerException 以下のいずれかがNullのとき
+     *          <ul>
+     *              <li>{@code user}</li>
+     *              <li>{@code notifyTime}</li>
+     *              <li>{@code observationPointId}</li>
+     *          </ul>
      */
-    // TODO:@throws に抜けがある → 保存前の User は IllegalArgumentException、observationPointId の null は NullPointerException を投げる。書かないと、呼ぶ側がその例外に備えられない
-    // TODO:Javadoc の 「\n」 は改行にならず、そのまま文字として表示される。Javadoc で改行や箇条書きにするタグを調べる
     public static NotificationPreference of(User user,Long observationPointId, int notifyPollenCount, LocalTime notifyTime) {
         if(user == null) throw new NullPointerException("user");
-        // TODO:(任意) user の確認が notifyTime の else の中にある → 時刻の条件を直すときに一緒に変わってしまう。ほかの確認と同じ並びにすると読みやすい
         else{ if(user.getId() == null) throw new IllegalArgumentException("user must be saved first: id is not assigned yet");}
+        if(observationPointId == null) throw new NullPointerException("observationPointId");
         // 地点の id は 1 から振られる(BIGSERIAL)ので、0 の地点は無い。そのため、0以下の場合エラーとする。
         if(observationPointId <= 0) throw new IllegalArgumentException("observationPointId must be > 0 but was " + observationPointId);
         if(notifyPollenCount <= 0)  throw new IllegalArgumentException("notifyPollenCount must be > 0 but was " + notifyPollenCount);
