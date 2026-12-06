@@ -27,8 +27,8 @@
 
 | 課題 | 内容 | 状態 | ガイド |
 |---|---|---|---|
-| K | 通知設定を DB に保存する(Flyway V3 + Entity + Repository) | 進行中 | `guides/2026-11-15_Phase3課題K-通知設定の保存.html` |
-| L | テスト入門: 純ロジック(`PollenLevel` / `NotificationDecision`)の単体テスト | 未着手 | - |
+| K | 通知設定を DB に保存する(Flyway V3 + Entity + Repository) | 完了 | `guides/2026-11-15_Phase3課題K-通知設定の保存.html` |
+| L | テスト入門: 純ロジック(`PollenLevel` / `NotificationDecision`)の単体テスト | 進行中 | `guides/2026-12-06_Phase3課題L-単体テスト入門.html` |
 | M | 通知設定の取得・更新 REST API(Controller / DTO / バリデーション / エラー応答) | 未着手 | - |
 | N | 設定を通知判定に反映する(`Scheduler` が設定を読む。`CITY_CODE` 固定・全地点最新値の問題も解消) | 未着手 | - |
 | O | 認証(設定APIを守る) | 未着手 | - |

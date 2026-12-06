@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 3 課題L：単体テスト入門（PollenLevel と NotificationDecision）</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { background-color: #FBFAF7; color: #1F2530; }
+  body { font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+         max-width: 900px; margin: 0 auto; padding: 2rem; line-height: 1.8; font-size: 16px; }
+  h1 { border-bottom: 3px solid #1F6B4A; padding-bottom: 0.5rem; font-size: 1.7rem; }
+  h2 { border-left: 5px solid #1F6B4A; padding-left: 0.6rem; margin-top: 2.6rem; font-size: 1.3rem; }
+  h3 { margin-top: 1.6rem; font-size: 1.1rem; }
+  a { color: #1D4F91; }
+  .lead { color: #4A5361; }
+  .step-num { display: inline-block; background: #B23A2E; color: #FFFFFF; border-radius: 50%;
+              width: 1.9rem; height: 1.9rem; line-height: 1.9rem; text-align: center; margin-right: 0.5rem; font-size: 1rem; }
+
+  /* tooltip */
+  .term { border-bottom: 1px dotted #1D4F91; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tooltip); position: absolute; left: 0; top: 1.7em; z-index: 10;
+    width: max-content; max-width: 320px; white-space: normal;
+    background: #1F2530; color: #F5F6F8; padding: 0.5rem 0.7rem; border-radius: 6px;
+    font-size: 0.88rem; line-height: 1.5; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  }
+
+  /* 色分けボックス: 背景は淡色、文字は濃色で固定 */
+  .box { padding: 0.9rem 1.1rem; margin: 1rem 0; border-radius: 6px; border-left: 5px solid; color: #1F2530; }
+  .box > :first-child { margin-top: 0; } .box > :last-child { margin-bottom: 0; }
+  .box-label { font-weight: bold; display: block; margin-bottom: 0.3rem; }
+  .concept        { background: #E7F4EC; border-color: #1F6B4A; }
+  .implementation { background: #E6EFFA; border-color: #1D4F91; }
+  .warning        { background: #FBF0CC; border-color: #A06A00; }
+  .danger         { background: #F9E1DD; border-color: #B23A2E; }
+  .tip            { background: #EDE8F8; border-color: #5B3FA8; }
+  .user-task      { background: #FFFFFF; border: 2px dashed #1F6B4A; border-left-width: 5px; }
+
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; background: #FFFFFF; }
+  th, td { border: 1px solid #C9CEC4; padding: 0.5rem 0.8rem; text-align: left; vertical-align: top; }
+  th { background: #EEF0EA; }
+  td.fill { background: #FFFBEA; color: #1F2530; padding: 0.3rem; }
+  td.fill textarea { width: 100%; box-sizing: border-box; min-height: 3.2rem; resize: vertical;
+                     font: inherit; font-size: 0.92rem; line-height: 1.5; padding: 0.3rem 0.4rem;
+                     background: #FFFFFF; color: #1F2530; border: 1px solid #9AA09A; border-radius: 4px; }
+  td.fill textarea:focus { outline: 2px solid #1D4F91; border-color: #1D4F91; }
+  td.fill textarea::placeholder { color: #6A7380; }
+  .save-note { color: #4A5361; font-size: 0.9rem; margin-bottom: 0; }
+  td.ok { background: #E7F4EC; } td.ng { background: #F9E1DD; }
+  .cap { color: #4A5361; font-size: 0.9rem; }
+  code { background: #EEF0EA; color: #1F2530; padding: 0.1rem 0.4rem; border-radius: 3px; font-size: 0.9em; }
+  pre { background: #F1F3EE; color: #1F2530; border: 1px solid #D8DCD4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: transparent; padding: 0; }
+  .ln { color: #6A7380; user-select: none; }
+  .hl { background: #F9E1DD; }
+
+  .toc { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.8rem 1.5rem; border-radius: 6px; }
+  .toc ol { margin: 0.3rem 0; }
+  .diagram { margin: 1.5rem 0; text-align: center; background: #FFFFFF; border: 1px solid #D8DCD4; border-radius: 6px; padding: 0.5rem; }
+  .diagram svg { max-width: 100%; height: auto; }
+  .diagram figcaption { color: #4A5361; font-size: 0.9rem; }
+
+  details { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.7rem 1rem; border-radius: 6px; margin: 0.5rem 0; }
+  summary { cursor: pointer; font-weight: bold; }
+  .ab { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 700px) { .ab { grid-template-columns: 1fr; } body { padding: 1rem; } }
+
+  /* checklist */
+  ul.checklist { list-style: none; padding-left: 0; }
+  ul.checklist li { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.35rem 0; }
+  ul.checklist input[type=checkbox] { margin-top: 0.45rem; width: 1.1rem; height: 1.1rem; flex: none; }
+  ul.checklist li.done .check-body { text-decoration: line-through; color: #5A6472; }
+  .progress-bar { background: #DDE0D8; border-radius: 99px; height: 10px; overflow: hidden; }
+  .progress-fill { background: #1F6B4A; height: 100%; width: 0; transition: width .2s; }
+  .progress-label { font-weight: bold; margin: 0.5rem 0 0.3rem; }
+  .reset-btn { margin: 0.4rem 0; background: #FFFFFF; color: #1F2530; border: 1px solid #9AA09A; border-radius: 4px; padding: 0.2rem 0.7rem; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<h1>Phase 3 課題L：単体テスト入門（PollenLevel と NotificationDecision）</h1>
+<p class="lead">対象：<code>PollenLevel</code> と <code>NotificationDecision</code> の単体テスト（JUnit + AssertJ） ／ 作成日 2026-12-06<br>
+このページは <strong>答えではなくヒント</strong>です。コードは書いていません。書くのはあなたです（<span class="term" tabindex="0" data-tooltip="このプロジェクトは学習が第一目的。Claudeは実装を代行せず、設計相談・レビュー・ヒント出しに徹する約束">メンター方針</span>）。</p>
+
+<nav class="toc">
+<strong>目次</strong>
+<ol>
+  <li><a href="#now">今のコードと、この課題の位置づけ</a></li>
+  <li><a href="#design">設計の判断（あなたが決める）</a></li>
+  <li><a href="#steps">進め方（書く順番）</a></li>
+  <li><a href="#pitfalls">ハマりやすい所</a></li>
+  <li><a href="#claude">実装後に私（Claude）がやること</a></li>
+  <li><a href="#check">理解度チェック</a></li>
+  <li><a href="#next">次にやること（チェックリスト）</a></li>
+</ol>
+</nav>
+
+<h2 id="now">1. 今のコードと、この課題の位置づけ</h2>
+
+<div class="box tip">
+<span class="box-label">🟣 たとえ話：検品係を雇う</span>
+<p>今は、花粉レベルの判定が正しいかを、あなたが毎回「アプリを動かして、目で見て」確かめています。これは、工場で製品を作るたびに社長が自分で検品しているようなものです。</p>
+<p><span class="term" tabindex="0" data-tooltip="プログラムの一部(メソッド1つなど)だけを取り出して、正しく動くかを自動で確かめる小さなプログラム">単体テスト</span>は、<strong>決まった検査を、毎回同じように、一瞬でやってくれる検品係</strong>です。一度書いておけば、コードを直すたびに「前と同じように動くか」をボタン1つで確かめられます。</p>
+</div>
+
+<p>コードを読んで確認できた事実です（推測は含みません）。</p>
+<table>
+<tr><th>どこ</th><th>今の状態</th><th>この課題との関係</th></tr>
+<tr><td><code>src/test</code></td><td>テストは <code>PollenNotifyApplicationTests</code> の1つだけ。中身は空の <code>contextLoads()</code>（アプリ全体が起動できるかだけを見る）</td><td>ここに、あなたのテストクラスを足す</td></tr>
+<tr><td><code>build.gradle.kts</code></td><td>テスト用の部品はもう入っている（JUnit 6.0.3、AssertJ 3.27.7、Mockito 5.20.0、パラメータ化テスト用の <code>junit-jupiter-params</code>）</td><td><strong>依存の追加は不要</strong></td></tr>
+<tr><td><code>PollenLevel.of(int)</code></td><td>花粉数からレベルを選ぶ。区切りは 0 / 10 / 30 / 50。負の数は <code>IllegalArgumentException</code></td><td>テストする対象①</td></tr>
+<tr><td><code>NotificationDecision.shouldNotify()</code></td><td>レベルが「やや多い（<code>SLIGHTLY_MANY</code>）」以上なら <code>true</code>。比べ方は <code>compareTo</code> で、<strong>enum に書いた順番</strong>に頼っている（Javadoc にも書いてある）</td><td>テストする対象②</td></tr>
+<tr><td><code>PollenNotificationScheduler</code>（81〜82行目）</td><td>上の2つを使って、通知するかを決めている</td><td>この2つが壊れると、通知が出ない／出すぎる</td></tr>
+</table>
+
+<div class="box warning">
+<span class="box-label">🟡 Phase 2 からの持ち越し</span>
+<p>Phase 2 のレビューで「<code>compareTo</code> が enum の宣言順に依存している」と指摘し、「Phase 3 のテストで守る」と決めていました（<code>docs/roadmap.md</code> の繰り越し）。<strong>この課題で、その約束を果たします。</strong></p>
+</div>
+
+<h3>花粉数とレベルの対応（テストで確かめる表）</h3>
+<figure class="diagram">
+<svg viewBox="0 0 640 150" role="img" aria-label="花粉数の数直線と、レベルの区切り">
+  <line x1="40" y1="70" x2="610" y2="70" stroke="#1F2530" stroke-width="2"/>
+  <rect x="60" y="45" width="90" height="50" fill="#E7F4EC" stroke="#1F6B4A"/>
+  <rect x="150" y="45" width="180" height="50" fill="#FBF0CC" stroke="#A06A00"/>
+  <rect x="330" y="45" width="180" height="50" fill="#F9E1DD" stroke="#B23A2E"/>
+  <rect x="510" y="45" width="90" height="50" fill="#EDE8F8" stroke="#5B3FA8"/>
+  <text x="105" y="75" text-anchor="middle" font-size="14" fill="#1F2530">FEW</text>
+  <text x="240" y="75" text-anchor="middle" font-size="14" fill="#1F2530">SLIGHTLY_MANY</text>
+  <text x="420" y="75" text-anchor="middle" font-size="14" fill="#1F2530">MANY</text>
+  <text x="555" y="75" text-anchor="middle" font-size="14" fill="#1F2530">VERY_MANY</text>
+  <text x="60" y="115" text-anchor="middle" font-size="13" fill="#1F2530">0</text>
+  <text x="150" y="115" text-anchor="middle" font-size="13" fill="#1F2530">10</text>
+  <text x="330" y="115" text-anchor="middle" font-size="13" fill="#1F2530">30</text>
+  <text x="510" y="115" text-anchor="middle" font-size="13" fill="#1F2530">50</text>
+  <text x="40" y="35" font-size="13" fill="#B23A2E">負の数は例外</text>
+  <text x="150" y="35" text-anchor="start" font-size="13" fill="#1F6B4A">← ここから通知する</text>
+  <text x="320" y="140" text-anchor="middle" font-size="12" fill="#4A5361">花粉数（個/m³）。区切りのちょうどの数は、右側（上のレベル）に入る</text>
+</svg>
+<figcaption>テストで狙うのは、色が切り替わる「区切りのちょうど前後」です</figcaption>
+</figure>
+
+<h3>Phase 3 の地図（この課題の位置）</h3>
+<table>
+<tr><th>課題</th><th>内容</th><th>状態</th></tr>
+<tr><td>K</td><td>通知設定を DB に保存する</td><td>✅ 完了</td></tr>
+<tr><td><strong>L</strong></td><td>テスト入門（<code>PollenLevel</code> / <code>NotificationDecision</code> の単体テスト）（<strong>いまここ</strong>）</td><td>進行中</td></tr>
+<tr><td>M</td><td>設定の取得・更新 REST API</td><td>未着手</td></tr>
+<tr><td>N</td><td>設定を通知判定に反映する</td><td>未着手</td></tr>
+<tr><td>O</td><td>認証</td><td>未着手</td></tr>
+</table>
+<p class="cap">一覧は <code>docs/roadmap.md</code> にあります。課題Lが終わったら、私が次（M）のガイドを作ります。課題Nでは、しきい値を「設定」から読むように変えます。その前に、今の判定をテストで固めておくのが、この課題の目的です。</p>
+
+<div class="box warning">
+<span class="box-label">🟡 この課題でやらないこと</span>
+<p>・<code>PollenLevel</code> や <code>NotificationDecision</code> の作りを変えること（テストを書くだけ）／・DB や外部API を使うクラスのテスト（<code>Scheduler</code>、<code>IngestService</code> など）／・<code>Mockito</code>（にせものの部品）を使うテスト。<br>
+「動くものを、まずテストで固める」だけに絞ります。</p>
+</div>
+
+<h2 id="design">2. 設計の判断（あなたが決める）</h2>
+<p>書き始める前に、次の4つを決めて、表に書いてください。</p>
+
+<h3>① どの花粉数を試すか</h3>
+<table>
+<tr><th>案</th><th>試す値の例</th><th>良い点</th><th>気になる点</th></tr>
+<tr><td>A</td><td>各レベルの真ん中を1つずつ（5、20、40、60 など）</td><td>少なくて書きやすい</td><td>区切りを「10 未満」と書くべきところを「10 以下」と書き間違えても、気づけない</td></tr>
+<tr><td>B</td><td>区切りのちょうど前後（9 と 10、29 と 30、49 と 50、0 と -1）</td><td>書き間違いが一番起きやすい場所を、ピンポイントで調べられる</td><td>なぜその値なのかを、テスト名で説明しないと読みにくい</td></tr>
+<tr><td>C</td><td>0〜100 を全部</td><td>漏れが無いように見える</td><td>失敗したとき、どこが悪いか読み取りにくい。期待値を作るために、本体と同じ計算をテストに書くことになる</td></tr>
+</table>
+<p class="cap">手がかり：調べる語は「<span class="term" tabindex="0" data-tooltip="値が切り替わる境目の、ちょうど前後を重点的に試すテストの考え方。間違いは境目に集まりやすい">境界値分析</span>」。</p>
+<table><tr><th style="width:25%">あなたの選択と理由（一言）</th><td class="fill"><textarea data-save="design-1" placeholder="例：B。理由は…"></textarea></td></tr></table>
+
+<h3>② テストのときに Spring（アプリ全体）を起動するか</h3>
+<table>
+<tr><th>案</th><th>中身</th><th>良い点</th><th>気になる点</th></tr>
+<tr><td>A</td><td>Spring を起動しない。テストの中で、対象のクラスを自分で作る</td><td>一瞬で終わる。DB が無くても動く</td><td>Spring が部品を組み立てる様子は確かめられない</td></tr>
+<tr><td>B</td><td>クラスに <code>@SpringBootTest</code> を付けて、アプリ全体を起動する</td><td>本番に近い</td><td>起動に数秒かかる。<strong>DB に繋がらないと失敗する</strong>（下の「ハマりやすい所」で、実際に試した結果を載せています）</td></tr>
+</table>
+<p class="cap">手がかり：<code>PollenLevel</code> は enum、<code>NotificationDecision</code> は引数なしで作れるクラスです。どちらも DB を使いません。</p>
+<table><tr><th style="width:25%">あなたの選択と理由（一言）</th><td class="fill"><textarea data-save="design-2" placeholder="例：A。理由は…"></textarea></td></tr></table>
+
+<h3>③ 「enum の並び順に頼っている」をどう守るか</h3>
+<table>
+<tr><th>案</th><th>中身</th><th>気になる点</th></tr>
+<tr><td>A</td><td><code>shouldNotify</code> を、4つのレベル全部で試す（通知する／しないを1つずつ確かめる）</td><td>並び順が変わると結果が変わるので、テストが落ちて気づける。並び順そのものは見ていない</td></tr>
+<tr><td>B</td><td>enum の並び順そのものを確かめるテストを書く（例：「全レベルを並べると、この順番になる」）</td><td>並び順に頼っていることが、テスト名からはっきり分かる。並び順を変えたいとき、なぜ止められたのかが読み取りやすい</td></tr>
+<tr><td>C</td><td>本体を直して、並び順に頼らない比べ方にする</td><td>この課題の範囲外（作りを変えない）。やりたくなったら、テストを書き終えてから別の作業として相談してください</td></tr>
+</table>
+<p class="cap">A と B は両方やってもかまいません。</p>
+<table><tr><th style="width:25%">あなたの選択と理由（一言）</th><td class="fill"><textarea data-save="design-3" placeholder="例：A と B。理由は…"></textarea></td></tr></table>
+
+<h3>④ 似たテストを、どうまとめるか</h3>
+<table>
+<tr><th>案</th><th>中身</th><th>良い点</th><th>気になる点</th></tr>
+<tr><td>A</td><td>1つの値に、1つのテストメソッド</td><td>分かりやすい。テスト名で「何を確かめたか」が言える</td><td>似たメソッドが何個も並ぶ</td></tr>
+<tr><td>B</td><td><span class="term" tabindex="0" data-tooltip="同じテストを、入力値と期待値の組をいくつも渡して繰り返す仕組み">パラメータ化テスト</span>で、「入力と期待値の表」を1つのメソッドに渡す</td><td>表として読める。値を足すのが楽</td><td>書き方を1つ覚える必要がある</td></tr>
+<tr><td>C</td><td>1つのメソッドに、確認（assert）をたくさん並べる</td><td>一番短い</td><td>最初の失敗で止まるので、<strong>残りが合っているかどうかが分からない</strong></td></tr>
+</table>
+<p class="cap">手がかり：B なら <code>@ParameterizedTest</code> と <code>@CsvSource</code>。この部品（<code>junit-jupiter-params</code>）は、もう入っています。</p>
+<table><tr><th style="width:25%">あなたの選択と理由（一言）</th><td class="fill"><textarea data-save="design-4" placeholder="例：B。理由は…"></textarea></td></tr></table>
+<p class="save-note">入力した内容は、このブラウザに自動保存されます。</p>
+
+<h2 id="steps">3. 進め方（書く順番）</h2>
+<p>「まず1つだけ書いて動かす → わざと失敗させる → 増やす」の順です。いきなり全部書くと、動かないときに原因が分かりません。</p>
+<ol>
+  <li>設計判断①〜④を、上の表に書く。</li>
+  <li>テストクラスを作る。<br>
+    <span class="cap">手がかり：置き場所は <code>src/test/java/com/fuku/pollen_notify/service/</code>（本体と同じパッケージ名にする）。名前は <code>PollenLevelTest</code> のように「対象のクラス名 + Test」が慣例です。IntelliJ なら、対象のクラス名にカーソルを置いて <code>Ctrl+Shift+T</code> → 「Create New Test」でも作れます。</span></li>
+  <li><code>PollenLevel.of()</code> のテストを <strong>1つだけ</strong> 書いて、実行する。<br>
+    <span class="cap">手がかり：テストメソッドには <code>@Test</code>（<code>org.junit.jupiter.api.Test</code>）。確認は AssertJ の <code>assertThat(実際の値).isEqualTo(期待する値)</code>（<code>org.assertj.core.api.Assertions</code> を static import）。実行は、IntelliJ の行番号の横の緑の三角か、<code>./gradlew test --tests 'com.fuku.pollen_notify.service.PollenLevelTest'</code>。</span></li>
+  <li><strong>わざと失敗させる。</strong>期待する値を、わざと違うレベルに書き換えて実行し、テストが赤く（失敗に）なるのを見る。見たら元に戻す。<br>
+    <span class="cap">理由：一度も失敗したことのないテストは、本当に何かを確かめているのか分かりません。失敗したときのメッセージの読み方も、ここで覚えます。</span></li>
+  <li>判断①で決めた値を、全部テストにする。負の数で例外になることも確かめる。<br>
+    <span class="cap">手がかり：例外は <code>assertThatThrownBy(() -&gt; …)</code> に続けて <code>.isInstanceOf(…)</code>。メッセージまで見るなら <code>.hasMessageContaining(…)</code>。</span></li>
+  <li><code>NotificationDecisionTest</code> を作り、判断③で決めたテストを書く。<br>
+    <span class="cap">手がかり：<code>NotificationDecision</code> は、引数なしの <code>new</code> で作れます。</span></li>
+  <li><strong>テストが見張っているかを確かめる。</strong><code>PollenLevel</code> の中で、<code>SLIGHTLY_MANY</code> と <code>MANY</code> の行を入れ替えて、テストを実行する。どのテストが落ちたかを見たら、<strong>必ず元に戻す</strong>。<br>
+    <span class="cap">考えてほしいこと：<code>of()</code> のテストは落ちましたか。落ちなかったなら、それはなぜですか（<code>of()</code> の中身を見ると分かります）。</span></li>
+  <li>2つのテストクラスをまとめて実行する。<br>
+    <span class="cap">手がかり：<code>./gradlew test --tests 'com.fuku.pollen_notify.service.*'</code>。</span></li>
+</ol>
+
+<div class="box tip">
+<span class="box-label">🟣 詰まったら</span>
+<p>最低1時間は自分で試してから、どの手順で詰まったかを伝えてください（手順の番号で十分です）。テストが赤くなったときは、そのメッセージを貼ってもらえれば、読み方を説明します。</p>
+</div>
+
+<h2 id="pitfalls">4. ハマりやすい所</h2>
+
+<div class="box danger">
+<span class="box-label">🔴 <code>./gradlew test</code>（全部）は DB が要る</span>
+<p>引数なしの <code>./gradlew test</code> は、最初からある <code>PollenNotifyApplicationTests</code> も実行します。これは <code>@SpringBootTest</code> でアプリ全体を起動するので、<strong>DB に繋がらないと失敗します</strong>。</p>
+<p>コピーした環境で、DB の接続先をわざと存在しない場所にして試した結果です。</p>
+<table>
+<tr><th>実行したコマンド</th><th>結果</th></tr>
+<tr><td><code>./gradlew test --tests '…service.(試しに作ったテスト)'</code></td><td class="ok">成功（DB が無くても動く）</td></tr>
+<tr><td><code>./gradlew test</code>（全部）</td><td class="ng"><code>2 tests completed, 1 failed</code>。落ちたのは <code>contextLoads()</code>。原因は <code>PSQLException: localhost:1 への接続が拒絶されました</code></td></tr>
+</table>
+<p>あなたのテストが悪いわけではありません。全部実行したいときは、先に <code>docker compose up -d</code> で DB を起動してください。</p>
+</div>
+
+<div class="box warning">
+<span class="box-label">🟡 「期待する値」と「実際の値」を逆に書く</span>
+<p>JUnit にも <code>assertEquals(期待, 実際)</code> がありますが、AssertJ の <code>assertThat(実際).isEqualTo(期待)</code> とは、書く順番が逆です。逆に書いても、合っているときは通ります。失敗したときだけ「期待：MANY、実際：FEW」の表示があべこべになり、読み間違えます。このプロジェクトの技術スタックは AssertJ なので、そちらにそろえてください。</p>
+</div>
+
+<div class="box warning">
+<span class="box-label">🟡 <code>@Test</code> の import 先</span>
+<p>IntelliJ の補完で、別のライブラリの <code>Test</code> が候補に出ることがあります。使うのは <code>org.junit.jupiter.api.Test</code> です（最初からある <code>PollenNotifyApplicationTests</code> と同じ）。</p>
+</div>
+
+<div class="box tip">
+<span class="box-label">🟣 public は要らない</span>
+<p>JUnit 5 以降は、テストクラスもテストメソッドも <code>public</code> を付けなくて動きます。最初からある <code>PollenNotifyApplicationTests</code> も、<code>public</code> が付いていません。</p>
+</div>
+
+<h2 id="claude">5. 実装後に私（Claude）がやること</h2>
+<div class="box implementation">
+<span class="box-label">🔵 テストと e2e の確認</span>
+<p>あなたのテストを、DB の無いコピー環境で実行し、全部通ることを確かめます。手順7（並び順を入れ替える）も、コピー環境で私が再現して、テストが落ちることを確かめます。あわせて、隔離e2e（<code>scripts/e2e/run.sh</code>）が通ることも確かめます。結果は「シナリオ／期待／実測」の表で報告します。</p>
+<p>テストで「並び順に頼っている」ことが守れたら、<code>docs/roadmap.md</code> の繰り越し「<code>compareTo</code> が enum 宣言順に依存」を消します。</p>
+</div>
+
+<h2 id="check">理解度チェック</h2>
+<details><summary>Q1. 花粉数 9 と 10 を両方試すのは、なぜ？</summary><p>10 がちょうど区切りだから。「10 以上」を「10 より大きい」と書き間違えると、10 だけが間違ったレベルになる。間違いは区切りの前後に集まりやすいので、両側を1つずつ試す（境界値分析）。</p></details>
+<details><summary>Q2. 書いたテストを、わざと失敗させてみるのはなぜ？</summary><p>一度も失敗しないテストは、本当に確かめているか分からないから（例えば、確認の行を書き忘れていても緑になる）。失敗したときのメッセージの読み方も、ここで覚えられる。</p></details>
+<details><summary>Q3. この課題で <code>@SpringBootTest</code> を使わないのはなぜ？</summary><p>テストする2つのクラスは DB も Spring も使わないから。<code>@SpringBootTest</code> にすると、起動に時間がかかり、DB が無いと失敗する。テストしたいものとは関係の無い理由で落ちてしまう。</p></details>
+<details><summary>Q4. <code>SLIGHTLY_MANY</code> と <code>MANY</code> の行を入れ替えると、<code>of()</code> のテストは落ちる？ <code>shouldNotify</code> のテストは？</summary><p><code>of()</code> は落ちない。<code>of()</code> は区切りの数（<code>lowerBound</code>）を名前で直接比べていて、並び順を使っていないから。<code>shouldNotify</code> は落ちる。<code>compareTo</code> は並び順で大小を決めるので、<code>MANY</code> が「やや多い」より前（小さい）と扱われ、通知しないと判定されるから。</p></details>
+
+<h2 id="next">次にやること（チェックリスト）</h2>
+<p>実装はあなたが書きます。詰まったら最低1時間は自分で試してから、ヒントを求めてください。</p>
+<ul class="checklist">
+  <li>判断①（どの値を試すか）を表に書いた</li>
+  <li>判断②（Spring を起動するか）を表に書いた</li>
+  <li>判断③（並び順をどう守るか）を表に書いた</li>
+  <li>判断④（似たテストのまとめ方）を表に書いた</li>
+  <li><code>PollenLevelTest</code> を作り、テストを1つ書いて緑（成功）になった</li>
+  <li>わざと失敗させて、赤（失敗）のメッセージを読み、元に戻した</li>
+  <li><code>of()</code> の区切りの前後を、全部テストにした</li>
+  <li>負の数で例外になることをテストにした</li>
+  <li><code>NotificationDecisionTest</code> を作り、4つのレベル全部を確かめた</li>
+  <li>並び順を入れ替えて、どのテストが落ちるかを見て、元に戻した</li>
+  <li>2つのテストクラスをまとめて実行し、全部緑になった</li>
+  <li>「<code>./gradlew test</code>（全部）が DB を必要とする理由」を、自分の言葉で説明できる</li>
+</ul>
+
+<h2>更新履歴</h2>
+<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li></ul>
+
+<script>
+(function () {
+  const PAGE_KEY = 'pollen-notify:phase3-l-unit-test';
+
+  function nearestSectionId(el) {
+    let n = el;
+    while (n) {
+      let p = n.previousElementSibling;
+      while (p) {
+        if (/^H[1-6]$/.test(p.tagName) && p.id) return p.id;
+        p = p.previousElementSibling;
+      }
+      if (n.id) return n.id;
+      n = n.parentElement;
+    }
+    return 'root';
+  }
+
+  function setup(ul, idx) {
+    const sectionKey = nearestSectionId(ul);
+    const items = Array.from(ul.children).filter(c => c.tagName === 'LI');
+
+    items.forEach((li, i) => {
+      if (li.querySelector(':scope > input[type="checkbox"]')) return;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.id = `${PAGE_KEY}:${sectionKey}:${idx}:${i}`;
+      const body = document.createElement('span');
+      body.className = 'check-body';
+      while (li.firstChild) body.appendChild(li.firstChild);
+      li.appendChild(cb);
+      li.appendChild(body);
+      if (localStorage.getItem(cb.id) === '1') { cb.checked = true; li.classList.add('done'); }
+      cb.addEventListener('change', () => {
+        li.classList.toggle('done', cb.checked);
+        localStorage.setItem(cb.id, cb.checked ? '1' : '0');
+        update();
+      });
+    });
+
+    const wrap = document.createElement('div');
+    wrap.innerHTML =
+      '<div class="progress-label"><span class="progress-text"></span></div>' +
+      '<div class="progress-bar"><div class="progress-fill"></div></div>' +
+      '<div class="checklist-controls"><button type="button" class="reset-btn">リセット</button></div>';
+    ul.parentNode.insertBefore(wrap, ul);
+
+    function update() {
+      const total = items.length;
+      const done = items.filter(li => li.classList.contains('done')).length;
+      wrap.querySelector('.progress-text').textContent =
+        `${done} / ${total} 完了` + (done === total && total > 0 ? ' 🎉' : '');
+      wrap.querySelector('.progress-fill').style.width = (total ? (done / total * 100) : 0) + '%';
+    }
+
+    wrap.querySelector('.reset-btn').addEventListener('click', () => {
+      if (!confirm('このチェックリストの状態をリセットしますか？')) return;
+      items.forEach(li => {
+        const cb = li.querySelector(':scope > input[type="checkbox"]');
+        if (cb) { cb.checked = false; li.classList.remove('done'); localStorage.removeItem(cb.id); }
+      });
+      update();
+    });
+    update();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('ul.checklist').forEach((ul, i) => setup(ul, i));
+  });
+})();
+
+/* 設計判断の表：textarea[data-save] を localStorage に自動保存（表を使わないならこのブロックごと削除） */
+(function () {
+  const PAGE_KEY = 'pollen-notify:phase3-l-unit-test';
+  const keyOf = el => `${PAGE_KEY}:fill:${el.dataset.save}`;
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('textarea[data-save]').forEach(el => {
+      const saved = localStorage.getItem(keyOf(el));
+      if (saved !== null) el.value = saved;
+      el.addEventListener('input', () => localStorage.setItem(keyOf(el), el.value));
+    });
+  });
+})();
+</script>
+</body>
+</html>
