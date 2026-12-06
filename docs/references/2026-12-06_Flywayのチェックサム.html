@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Flyway のチェックサムと、適用済みのマイグレーションを書き換えない理由</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { background-color: #FBFAF7; color: #1F2530; }
+  body { font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+         max-width: 900px; margin: 0 auto; padding: 2rem 1rem; line-height: 1.8; font-size: 16px; }
+  h1 { border-bottom: 3px solid #1d4ed8; padding-bottom: 0.5rem; line-height: 1.4; }
+  h2 { border-left: 5px solid #1d4ed8; padding-left: 0.6rem; margin-top: 2.8rem; }
+  h3 { margin-top: 1.8rem; }
+  a { color: #1d4ed8; }
+  .meta { color: #5A6472; font-size: 0.9rem; }
+  .term { border-bottom: 1px dotted #1d4ed8; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tooltip); position: absolute; left: 0; top: 1.8em; z-index: 10;
+    width: max-content; max-width: min(18rem, 70vw); background: #1e293b; color: #f1f5f9;
+    padding: 0.5rem 0.7rem; border-radius: 4px; font-size: 0.85rem; line-height: 1.6; font-weight: normal; }
+  .concept, .implementation, .warning, .danger, .tip { padding: 0.8rem 1rem; margin: 1rem 0; border-radius: 4px; }
+  .concept { background: #ecfdf5; border-left: 4px solid #059669; }
+  .implementation { background: #eff6ff; border-left: 4px solid #2563eb; }
+  .warning { background: #fef3c7; border-left: 4px solid #d97706; }
+  .danger { background: #fee2e2; border-left: 4px solid #dc2626; }
+  .tip { background: #f5f3ff; border-left: 4px solid #7c3aed; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; background: #FFFFFF; }
+  th, td { border: 1px solid #D8DCD4; padding: 0.4rem 0.7rem; text-align: left; vertical-align: top; }
+  th { background: #eef0ea; }
+  td.bad { background: #fee2e2; font-weight: bold; }
+  td.good { background: #ecfdf5; }
+  code { background: #eef0ea; padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.9em; overflow-wrap: anywhere; }
+  pre { background: #1e293b; color: #f1f5f9; padding: 1rem; border-radius: 6px; overflow-x: auto; line-height: 1.6; }
+  pre code { background: transparent; color: inherit; padding: 0; overflow-wrap: normal; }
+  .toc { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.6rem 1.5rem; border-radius: 6px; }
+  .flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; margin: 1rem 0; }
+  .box { flex: 1 1 9rem; background: #FFFFFF; border: 2px solid #2563eb; border-radius: 6px; padding: 0.5rem 0.8rem; }
+  .box.ok { border-color: #059669; background: #ecfdf5; }
+  .box.ng { border-color: #dc2626; background: #fee2e2; }
+  .arrow { align-self: center; font-weight: bold; }
+  details { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.7rem 1rem; border-radius: 4px; margin: 0.6rem 0; }
+  summary { cursor: pointer; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>Flyway のチェックサムと、適用済みのマイグレーションを書き換えない理由</h1>
+<p class="meta">2026-12-06 作成 ／ Phase 3 課題K ／ 確認した構成：このプロジェクトのアプリ(Spring Boot + Flyway)、PostgreSQL 16。この資料の結果は、使い捨ての DB で実際に試したものです。</p>
+
+<div class="toc">
+<ol>
+  <li><a href="#summary">まず結論</a></li>
+  <li><a href="#checksum">チェックサムとは</a></li>
+  <li><a href="#startup">Flyway が起動のたびにやること</a></li>
+  <li><a href="#experiment">実験：V3 に1行足すと何が起きるか</a></li>
+  <li><a href="#why">止めてくれないと、何が困るか</a></li>
+  <li><a href="#fix">間違えたときの直し方</a></li>
+  <li><a href="#quiz">理解度チェック</a></li>
+  <li><a href="#next">次にやること</a></li>
+</ol>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="summary">1. まず結論</h2>
+<div class="concept">
+<p><strong>Flyway は、適用済みのマイグレーションを二度と実行しません。</strong>そのため、適用済みの V3 を書き換えても、すでにある DB の表は変わりません。</p>
+<p>一方で、空の DB には書き換えた後の V3 が流れます。すると、<strong>同じ「V3」なのに、DB によって表の形が違う</strong>状態になります。</p>
+<p>これを防ぐために、Flyway は適用したときのファイルの<span class="term" tabindex="0" data-tooltip="ファイルの中身から計算した数字。中身が1文字でも変わると、別の数字になる">チェックサム</span>を記録しておきます。起動のたびに今のファイルと見比べて、違っていたら<strong>アプリを起動させずに止めます</strong>。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="checksum">2. チェックサムとは</h2>
+<p><strong>ファイルの中身から計算した数字</strong>です。中身が同じなら、何度計算しても同じ数字になります。中身が<strong>1文字でも</strong>変わると、別の数字になります(SQL のコメントを足しただけでも変わります。4章と同じ方法で試して、起動が止まることを確認しました)。</p>
+<div class="tip"><p><strong>たとえ話：</strong>書類の「指紋」です。役所(DB)は、受け付けた書類の指紋を台帳に控えておきます。あとで同じ名前の書類が出てきたとき、指紋が控えと違えば「受け付けた後で、誰かが書き換えた」と分かります。</p></div>
+
+<p>台帳にあたるのが、<code>flyway_schema_history</code> という表です。Flyway が自分で作り、マイグレーションを1つ適用するたびに1行書きます。今日、あなたの開発DBで見た表です。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>version</th><th>description</th><th>checksum</th><th>success</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>init</td><td><code>-1458033332</code></td><td>t</td></tr>
+<tr><td>2</td><td>seed observation points</td><td><code>-698463641</code></td><td>t</td></tr>
+<tr><td>3</td><td>create notification preferences</td><td><code>-1119040146</code></td><td>t</td></tr>
+<tr><td>4</td><td>seed notification preferences</td><td><code>1477310654</code></td><td>t</td></tr>
+</tbody>
+</table>
+</div>
+<p>V1・V2 は開発DBの記録、V3・V4 は実験用 DB の記録です(ファイルが同じなので、同じ数字になります)。</p>
+
+<!-- ============================================================ -->
+<h2 id="startup">3. Flyway が起動のたびにやること</h2>
+<p><code>bootRun</code> のたびに、表を作るより先に、次の順で確かめます。</p>
+<div class="flow">
+  <div class="box">① <code>db/migration</code> のファイルを全部読み、チェックサムを計算する</div>
+  <div class="arrow">→</div>
+  <div class="box">② 台帳(<code>flyway_schema_history</code>)と見比べる</div>
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>ファイルの状態</th><th>Flyway がすること</th></tr></thead>
+<tbody>
+<tr><td>台帳に無い(まだ適用していない)</td><td class="good">SQL を実行して、台帳に1行足す</td></tr>
+<tr><td>台帳にあり、チェックサムも同じ</td><td class="good">何もしない(<strong>二度は実行しない</strong>)</td></tr>
+<tr><td>台帳にあるが、チェックサムが違う</td><td class="bad">エラーにして、アプリを起動させない</td></tr>
+</tbody>
+</table>
+</div>
+<div class="warning"><p><strong>よくある思い込み：</strong>「V3 をもう一度実行しようとして、表がもうあるので <code>CREATE TABLE</code> が失敗する」のではありません。Flyway は適用済みの V3 を<strong>実行しようとすらしません</strong>。止まる理由は、チェックサムの食い違いです。</p></div>
+
+<!-- ============================================================ -->
+<h2 id="experiment">4. 実験：V3 に1行足すと何が起きるか</h2>
+<p>使い捨ての DB を用意して、次の3回を試しました。あなたの開発DBには触れていません。</p>
+<div class="implementation"><p>2回目と3回目は、V3 の <code>notification_preferences</code> に <code>memo TEXT,</code> の1行を足したものを使いました。</p></div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>回</th><th>DB</th><th>V3 のファイル</th><th>結果</th><th><code>memo</code> 列</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>空</td><td>元のまま</td><td class="good">V1〜V4 を適用して起動。V3 のチェックサム <code>-1119040146</code> を記録</td><td>無い</td></tr>
+<tr><td>2</td><td>1回目のまま(V3 適用済み)</td><td>1行足した</td><td class="bad">起動失敗(下のエラー)。台帳は変わらない</td><td class="bad">無い(表は変わらない)</td></tr>
+<tr><td>3</td><td>作り直して空</td><td>1行足した</td><td class="good">V1〜V4 を適用して起動</td><td>ある</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>2回目のエラーです(実際のログから、必要な所だけ抜き出しています)。</p>
+<pre><code>Validate failed: Migrations have failed validation
+Migration checksum mismatch for migration version 3
+-&gt; Applied to database : -1119040146
+-&gt; Resolved locally    : 1101768618
+Either revert the changes to the migration, or run repair to update the schema history.</code></pre>
+<div class="table-wrap">
+<table>
+<thead><tr><th>ログの行</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td><code>Migration checksum mismatch for migration version 3</code></td><td>V3 のチェックサムが合わない</td></tr>
+<tr><td><code>Applied to database : -1119040146</code></td><td>台帳に控えてある数字(適用したときの V3)</td></tr>
+<tr><td><code>Resolved locally : 1101768618</code></td><td>今のファイルから計算した数字(書き換えた後の V3)</td></tr>
+<tr><td><code>Either revert ... or run repair ...</code></td><td>「ファイルを元に戻す」か「台帳を書き換える(repair)」かのどちらかをして、という案内</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="why">5. 止めてくれないと、何が困るか</h2>
+<p>実験の2回目と3回目を見比べてください。<strong>どちらも「V3 まで適用済み」なのに、<code>memo</code> 列があったり無かったりします。</strong></p>
+<div class="flow">
+  <div class="box ng">あなたの開発DB<br>(古い V3 で作った)<br><strong><code>memo</code> 列が無い</strong></div>
+  <div class="box ng">別の PC・本番・e2e の DB<br>(新しい V3 で作った)<br><strong><code>memo</code> 列がある</strong></div>
+</div>
+<p>この状態で <code>memo</code> を使うコードを書くと、「自分の PC では動かないのに、e2e では動く」のように、場所によって結果が変わります。原因を探すのはとても大変です。</p>
+<div class="concept"><p>Flyway のチェックサムは、この食い違いを<strong>書き換えた直後の起動で</strong>知らせるための仕組みです。何か月も後に、変な動きとして見つかるよりずっと楽です。</p></div>
+<div class="tip"><p><strong>あなたの答えとの関係：</strong>「DB はもうあるので作成できない」は、半分当たっています。正しくは「Flyway は適用済みの V3 を<strong>実行しない</strong>ので、書き換えても DB は変わらない」です。そして、それを放っておくと上の食い違いになるので、Flyway が止めます。</p></div>
+
+<!-- ============================================================ -->
+<h2 id="fix">6. 間違えたときの直し方</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>方法</th><th>何が起きるか</th><th>使ってよい場面</th></tr></thead>
+<tbody>
+<tr><td><strong>V5 を足す</strong>(例：<code>ALTER TABLE ... ADD COLUMN memo TEXT;</code>)</td><td>どの DB にも同じ順で同じ変更が流れる。食い違いが起きない</td><td class="good">いつでも。<strong>基本はこれ</strong></td></tr>
+<tr><td>開発DBを作り直す</td><td>全部消して、V1 からやり直す。取り込み済みの観測値も消える</td><td>自分しか使っていない開発DBで、まだどこにも出していないとき</td></tr>
+<tr><td><code>repair</code></td><td><strong>台帳の数字だけ</strong>を今のファイルに合わせる。表は変わらない</td><td>コメントだけ直したときなど、表の形が変わらないとき</td></tr>
+</tbody>
+</table>
+</div>
+<div class="danger"><p><strong>やってはいけないこと：</strong>列を足すような変更を V3 に書いてから <code>repair</code> で止まらないようにすること。台帳の数字は合いますが、開発DBに <code>memo</code> 列は<strong>できません</strong>。5章の食い違いが、エラーも出ずに残ります。</p></div>
+<p>今回の課題Kでは、V3 は開発DBに適用する<strong>前</strong>に直したので、V3 を直接直して問題ありませんでした。開発DBはもう V4 まで適用済みなので、これからは V5 を足して直します。</p>
+<p>公式ドキュメント：<a href="https://documentation.red-gate.com/fd/validate-277578898.html">Flyway Validate</a> ／ <a href="https://documentation.red-gate.com/fd/repair-277578892.html">Flyway Repair</a></p>
+
+<!-- ============================================================ -->
+<h2 id="quiz">7. 理解度チェック</h2>
+<details><summary>Q1. 適用済みの V3 にコメントを1行足しただけでも、起動は止まる？</summary>
+<p>止まる。チェックサムはファイルの中身から計算するので、SQL のコメントを足しただけでも数字が変わる(実験で確認済み)。</p></details>
+<details><summary>Q2. 適用済みの V3 に列を足して起動しようとした。開発DBの表に、その列はできる？</summary>
+<p>できない。Flyway は適用済みの V3 を二度と実行しないので、表は変わらない(実際には、チェックサムの食い違いで起動前に止まる)。</p></details>
+<details><summary>Q3. Flyway が止めてくれないと、何が困る？</summary>
+<p>同じ「V3 まで適用済み」の DB なのに、作った時期によって表の形が違ってしまう。場所によってコードの動きが変わり、原因を探しにくい。</p></details>
+<details><summary>Q4. 適用済みの表に列を足したい。どうする？</summary>
+<p>新しいマイグレーション(V5)を足して、<code>ALTER TABLE</code> で列を足す。V3 は書き換えない。</p></details>
+
+<!-- ============================================================ -->
+<h2 id="next">8. 次にやること</h2>
+<ul>
+  <li>課題Kのガイドの「理解度チェック Q2」に、自分の言葉で答え直す。</li>
+  <li>表を変えたくなったら、V5 を足す。</li>
+</ul>
+<p>関連：<a href="../guides/2026-11-15_Phase3課題K-通知設定の保存.html">Phase 3 課題K：通知設定を DB に保存する</a>(4章「V3 を一度動かしたあとで書き換えない」)</p>
+
+</body>
+</html>

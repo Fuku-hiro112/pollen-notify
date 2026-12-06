@@ -79,7 +79,7 @@
 
 <!-- DASHBOARD:START -->
 <section id="dashboard" class="dash">
-<h2>📊 ダッシュボード <span class="dash-updated">更新 2026-12-02</span></h2>
+<h2>📊 ダッシュボード <span class="dash-updated">更新 2026-12-06</span></h2>
 <p class="dash-note">この表示は <code>docs/roadmap.md</code> と各フォルダの資料から自動で作っています（<code>python scripts/docs/update_dashboard.py</code>）。</p>
 <div class="dash-grid">
 <div class="dash-card dash-now"><h3>いまやること</h3>
@@ -94,11 +94,11 @@
 </div>
 <p class="dash-sub">完了 5 ／ 進行中 1 ／ 未着手 4</p>
 </div>
-<div class="dash-card"><h3>ドキュメント</h3><p class="dash-big">22 件</p><ul class="docbars">
-<li><span class="docbars-name">Guides</span><span class="docbars-bar"><span class="badge-guide" style="width:100.0%"></span></span><span class="docbars-n">9</span></li>
-<li><span class="docbars-name">References</span><span class="docbars-bar"><span class="badge-ref" style="width:100.0%"></span></span><span class="docbars-n">9</span></li>
-<li><span class="docbars-name">Design Decisions</span><span class="docbars-bar"><span class="badge-design" style="width:11.1%"></span></span><span class="docbars-n">1</span></li>
-<li><span class="docbars-name">Plans</span><span class="docbars-bar"><span class="badge-plan" style="width:33.3%"></span></span><span class="docbars-n">3</span></li>
+<div class="dash-card"><h3>ドキュメント</h3><p class="dash-big">23 件</p><ul class="docbars">
+<li><span class="docbars-name">Guides</span><span class="docbars-bar"><span class="badge-guide" style="width:90.0%"></span></span><span class="docbars-n">9</span></li>
+<li><span class="docbars-name">References</span><span class="docbars-bar"><span class="badge-ref" style="width:100.0%"></span></span><span class="docbars-n">10</span></li>
+<li><span class="docbars-name">Design Decisions</span><span class="docbars-bar"><span class="badge-design" style="width:10.0%"></span></span><span class="docbars-n">1</span></li>
+<li><span class="docbars-name">Plans</span><span class="docbars-bar"><span class="badge-plan" style="width:30.0%"></span></span><span class="docbars-n">3</span></li>
 </ul></div>
 </div>
 <div class="dash-card"><h3>フェーズ別の課題</h3><div class="table-wrap"><table class="dash-table"><thead><tr><th class="col-phase">Phase</th><th class="col-id">課題</th><th>内容</th><th class="col-state">状態</th></tr></thead><tbody>
@@ -111,12 +111,12 @@
 <tr><td>O</td><td>認証(設定APIを守る)</td><td><span class="chip chip-todo">未着手</span></td></tr>
 </tbody></table></div></div>
 <div class="dash-grid dash-grid2"><div class="dash-card"><h3>最近の資料</h3><ul class="recent">
+<li><span class="doc-meta">2026-12-06</span> <span class="badge badge-ref">References</span> <a href="references/2026-12-06_Flywayのチェックサム.html">Flyway のチェックサムと、適用済みのマイグレーションを書き換えない理由</a></li>
 <li><span class="doc-meta">2026-11-29</span> <span class="badge badge-ref">References</span> <a href="references/2026-11-29_Entityの保存と入力チェックと時刻.html">Entity の保存・入力チェック・時刻でつまずいた所</a></li>
 <li><span class="doc-meta">2026-11-29</span> <span class="badge badge-ref">References</span> <a href="references/2026-11-29_DB型とJava型の対応表.html">DB の列の型と Java の型の対応表</a></li>
 <li><span class="doc-meta">2026-11-28</span> <span class="badge badge-ref">References</span> <a href="references/2026-11-28_外部キーの持ち方.html">外部キーの持ち方（@ManyToOne と Long）</a></li>
 <li><span class="doc-meta">2026-11-23</span> <span class="badge badge-ref">References</span> <a href="references/2026-11-23_使用アノテーション説明書.html">使用アノテーション説明書（このプロジェクトで使っているもの）</a></li>
 <li><span class="doc-meta">2026-11-15</span> <span class="badge badge-guide">Guides</span> <a href="guides/2026-11-15_Phase3課題K-通知設定の保存.html">Phase 3 課題K：通知設定を DB に保存する</a></li>
-<li><span class="doc-meta">2026-11-03</span> <span class="badge badge-plan">Plans</span> <a href="plans/2026-11-03_run-error-review-points.html">run() エラー処理 レビュー指摘</a></li>
 </ul></div>
 <div class="dash-card"><h3>残っている作業</h3>
 <p class="dash-sub">Claude の作業（<code>roadmap.md</code> の未チェック）</p>
@@ -196,6 +196,12 @@
 <p style="color: #4b5563;">特定の技術・ライブラリの使い方・罠をまとめた参照資料。書いている途中で何度も戻ってくる。</p>
 
 <ul class="doc-list">
+  <li>
+    <a href="references/2026-12-06_Flywayのチェックサム.html">Flyway のチェックサムと、適用済みのマイグレーションを書き換えない理由</a>
+    <span class="doc-meta">2026-12-06</span>
+    <span class="phase-badge">Phase 3</span>
+    <p class="doc-desc">チェックサムとは何か、Flyway が起動のたびに台帳(flyway_schema_history)と見比べる流れ、適用済みの V3 に1行足したときの実験結果(起動が止まる・表は変わらない・空の DB とは表がずれる)、V5 を足す・作り直す・repair の使い分け。理解度チェック付き。</p>
+  </li>
   <li>
     <a href="references/2026-11-29_Entityの保存と入力チェックと時刻.html">Entity の保存・入力チェック・時刻でつまずいた所</a>
     <span class="doc-meta">2026-11-29</span>
@@ -304,6 +310,7 @@ docs/
 <h2>🗓 時系列（最近の更新順）</h2>
 <table>
 <tr><th>日付</th><th>カテゴリ</th><th>ドキュメント</th></tr>
+<tr><td>2026-12-06</td><td><span class="badge badge-ref">Ref</span></td><td><a href="references/2026-12-06_Flywayのチェックサム.html">Flyway のチェックサムと、適用済みのマイグレーションを書き換えない理由</a></td></tr>
 <tr><td>2026-11-29</td><td><span class="badge badge-ref">Ref</span></td><td><a href="references/2026-11-29_Entityの保存と入力チェックと時刻.html">Entity の保存・入力チェック・時刻でつまずいた所</a></td></tr>
 <tr><td>2026-11-29</td><td><span class="badge badge-ref">Ref</span></td><td><a href="references/2026-11-29_DB型とJava型の対応表.html">DB の列の型と Java の型の対応表</a></td></tr>
 <tr><td>2026-11-28</td><td><span class="badge badge-ref">Ref</span></td><td><a href="references/2026-11-28_外部キーの持ち方.html">外部キーの持ち方（@ManyToOne と Long）</a></td></tr>
