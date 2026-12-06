@@ -21,7 +21,7 @@ CREATE TABLE users (
 CREATE TABLE notification_preferences (
     id                    BIGSERIAL   PRIMARY KEY,
     user_id               BIGINT   NOT NULL
-        REFERENCES users(id),
+        REFERENCES users(id) UNIQUE,
     observation_point_id  BIGINT      NOT NULL
         REFERENCES observation_points(id),
     notify_pollen_count   INTEGER     NOT NULL,
