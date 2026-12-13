@@ -34,7 +34,7 @@ public enum PollenLevel {
             return SLIGHTLY_MANY;
         } else if (FEW.lowerBound <= pollenCount) {
             return FEW;
-        } else {
+        } else { //FIXME: FEW.lowerBound の定義を0から変えた場合エラー内容と辻褄が合わなくなる
             throw new IllegalArgumentException("pollenCount must be >= 0 but was " + pollenCount);
         }
     }
