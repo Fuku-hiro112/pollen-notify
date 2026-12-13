@@ -155,7 +155,7 @@
 
 <div class="box warning">
 <span class="box-label">🟡 この課題でやらないこと</span>
-<p>・<code>PollenLevel</code> や <code>NotificationDecision</code> の作りを変えること（テストを書くだけ）／・DB や外部API を使うクラスのテスト（<code>Scheduler</code>、<code>IngestService</code> など）／・<code>Mockito</code>（にせものの部品）を使うテスト。<br>
+<p>・テストより先に <code>PollenLevel</code> や <code>NotificationDecision</code> の作りを変えること（③で C を選んだ場合も、テストが緑になってから直す）／・DB や外部API を使うクラスのテスト（<code>Scheduler</code>、<code>IngestService</code> など）／・<code>Mockito</code>（にせものの部品）を使うテスト。<br>
 「動くものを、まずテストで固める」だけに絞ります。</p>
 </div>
 
@@ -182,13 +182,37 @@
 <table><tr><th style="width:25%">あなたの選択と理由（一言）</th><td class="fill"><textarea data-save="design-2" placeholder="例：A。理由は…"></textarea></td></tr></table>
 
 <h3>③ 「enum の並び順に頼っている」をどう守るか</h3>
+<div class="box concept">
+<span class="box-label">🟢 そもそも、何が問題なのか</span>
+<p><code>shouldNotify</code> は <code>pollenLevel.compareTo(NOTIFY_FROM_LEVEL) &gt;= 0</code> で比べています。enum の <code>compareTo</code> が比べるのは、<strong>enum に書いた順番</strong>です。区切りの数（10・30・50）は見ていません。今は、書いた順番がたまたま「花粉の少ない順」と同じなので、正しく動いています。</p>
+<p><strong>たとえ話：</strong>背の順に並んだ列で、「Aさんより後ろの人は、Aさんより背が高い」と判断しているようなものです。誰かが列を並べ替えると、身長を測り直していないのに、判断だけが狂います。</p>
+<p>コピー環境で <code>SLIGHTLY_MANY</code> と <code>MANY</code> の行を入れ替えて試した結果です。</p>
+<table>
+<tr><th>確かめたこと</th><th>結果</th></tr>
+<tr><td><code>of(30)</code> は <code>MANY</code> を返すか</td><td class="ok">返す（<code>of()</code> は区切りの数で比べているので、影響を受けない）</td></tr>
+<tr><td><code>shouldNotify(MANY)</code> は <code>true</code> か</td><td class="ng"><strong><code>false</code> になった</strong> → 花粉が「多い」日に通知が来ない</td></tr>
+</table>
+<p><strong>コンパイルエラーも実行時のエラーも出ません。</strong>レベルを足すときに書く場所を間違えた、くらいの小さなミスで、通知だけが黙っておかしくなります。「守る」とは、コードは変えずに、<strong>並びが変わったら赤くなるテストを見張り役として置いておく</strong>ことです。</p>
+<p class="cap">考えるヒント：1年後に <code>EXTREMELY_MANY</code> を足してテストが落ちたとき、A と B では「何がいけなかったのか」にたどり着く早さがどう違うでしょうか。</p>
+</div>
 <table>
 <tr><th>案</th><th>中身</th><th>気になる点</th></tr>
 <tr><td>A</td><td><code>shouldNotify</code> を、4つのレベル全部で試す（通知する／しないを1つずつ確かめる）</td><td>並び順が変わると結果が変わるので、テストが落ちて気づける。並び順そのものは見ていない</td></tr>
 <tr><td>B</td><td>enum の並び順そのものを確かめるテストを書く（例：「全レベルを並べると、この順番になる」）</td><td>並び順に頼っていることが、テスト名からはっきり分かる。並び順を変えたいとき、なぜ止められたのかが読み取りやすい</td></tr>
-<tr><td>C</td><td>本体を直して、並び順に頼らない比べ方にする</td><td>この課題の範囲外（作りを変えない）。やりたくなったら、テストを書き終えてから別の作業として相談してください</td></tr>
+<tr><td>C</td><td>本体を直して、並び順に頼らない比べ方にする</td><td>並び順に頼らなくなるので、根本から直る。ただし<strong>テストが緑になってから</strong>直す（下の「C を選ぶ場合の順番」）</td></tr>
 </table>
 <p class="cap">A と B は両方やってもかまいません。</p>
+<div class="box warning">
+<span class="box-label">🟡 C を選ぶ場合の順番：テストが先、直すのは後</span>
+<p>直す前の動きをテストで固めておかないと、直したあとに「前と同じ結果になっているか」を確かめる手段がありません。テストは、作りを変えるときの命綱です。</p>
+<ol>
+<li>今のコード（<code>compareTo</code> で比べる形）のまま、<code>shouldNotify</code> を4つのレベル全部で試すテスト（案 A）を書いて、緑にする。</li>
+<li><code>shouldNotify</code> を、区切りの数で比べる形に直す。</li>
+<li>同じテストを<strong>一文字も変えずに</strong>実行して、緑のままであることを見る。→ 直しても結果が変わっていない証拠。</li>
+<li>手順7のとおり行を入れ替えて実行する。今度は <code>shouldNotify</code> のテストも<strong>落ちない</strong>はず。→ 並び順に頼らなくなった証拠。見たら元に戻す。</li>
+</ol>
+<p class="cap">C で直すと、案 B（並び順そのもののテスト）は要らなくなります。並び順に頼っているコードが、ほかに無いからです（<code>src/main</code> を検索して確認済み）。</p>
+</div>
 <table><tr><th style="width:25%">あなたの選択と理由（一言）</th><td class="fill"><textarea data-save="design-3" placeholder="例：A と B。理由は…"></textarea></td></tr></table>
 
 <h3>④ 似たテストを、どうまとめるか</h3>
@@ -260,14 +284,15 @@
 <div class="box implementation">
 <span class="box-label">🔵 テストと e2e の確認</span>
 <p>あなたのテストを、DB の無いコピー環境で実行し、全部通ることを確かめます。手順7（並び順を入れ替える）も、コピー環境で私が再現して、テストが落ちることを確かめます。あわせて、隔離e2e（<code>scripts/e2e/run.sh</code>）が通ることも確かめます。結果は「シナリオ／期待／実測」の表で報告します。</p>
-<p>テストで「並び順に頼っている」ことが守れたら、<code>docs/roadmap.md</code> の繰り越し「<code>compareTo</code> が enum 宣言順に依存」を消します。</p>
+<p>③で C を選んだ場合は、直した後に同じ入れ替えをして、<code>shouldNotify</code> のテストが<strong>落ちない</strong>ことも確かめます。</p>
+<p>テストで「並び順に頼っている」ことが守れたら（C の場合は、並び順に頼らなくなったら）、<code>docs/roadmap.md</code> の繰り越し「<code>compareTo</code> が enum 宣言順に依存」を消します。</p>
 </div>
 
 <h2 id="check">理解度チェック</h2>
 <details><summary>Q1. 花粉数 9 と 10 を両方試すのは、なぜ？</summary><p>10 がちょうど区切りだから。「10 以上」を「10 より大きい」と書き間違えると、10 だけが間違ったレベルになる。間違いは区切りの前後に集まりやすいので、両側を1つずつ試す（境界値分析）。</p></details>
 <details><summary>Q2. 書いたテストを、わざと失敗させてみるのはなぜ？</summary><p>一度も失敗しないテストは、本当に確かめているか分からないから（例えば、確認の行を書き忘れていても緑になる）。失敗したときのメッセージの読み方も、ここで覚えられる。</p></details>
 <details><summary>Q3. この課題で <code>@SpringBootTest</code> を使わないのはなぜ？</summary><p>テストする2つのクラスは DB も Spring も使わないから。<code>@SpringBootTest</code> にすると、起動に時間がかかり、DB が無いと失敗する。テストしたいものとは関係の無い理由で落ちてしまう。</p></details>
-<details><summary>Q4. <code>SLIGHTLY_MANY</code> と <code>MANY</code> の行を入れ替えると、<code>of()</code> のテストは落ちる？ <code>shouldNotify</code> のテストは？</summary><p><code>of()</code> は落ちない。<code>of()</code> は区切りの数（<code>lowerBound</code>）を名前で直接比べていて、並び順を使っていないから。<code>shouldNotify</code> は落ちる。<code>compareTo</code> は並び順で大小を決めるので、<code>MANY</code> が「やや多い」より前（小さい）と扱われ、通知しないと判定されるから。</p></details>
+<details><summary>Q4. <code>SLIGHTLY_MANY</code> と <code>MANY</code> の行を入れ替えると、<code>of()</code> のテストは落ちる？ <code>shouldNotify</code> のテストは？</summary><p><code>of()</code> は落ちない。<code>of()</code> は区切りの数（<code>lowerBound</code>）を名前で直接比べていて、並び順を使っていないから。<code>shouldNotify</code> は落ちる。<code>compareTo</code> は並び順で大小を決めるので、<code>MANY</code> が「やや多い」より前（小さい）と扱われ、通知しないと判定されるから。（C で直す前のコードの話です。直した後は、どちらも落ちません。）</p></details>
 
 <h2 id="next">次にやること（チェックリスト）</h2>
 <p>実装はあなたが書きます。詰まったら最低1時間は自分で試してから、ヒントを求めてください。</p>
@@ -284,10 +309,12 @@
   <li>並び順を入れ替えて、どのテストが落ちるかを見て、元に戻した</li>
   <li>2つのテストクラスをまとめて実行し、全部緑になった</li>
   <li>「<code>./gradlew test</code>（全部）が DB を必要とする理由」を、自分の言葉で説明できる</li>
+  <li>（③で C を選んだ場合）テストが緑になってから <code>shouldNotify</code> を直し、同じテストが緑のままだった</li>
+  <li>（③で C を選んだ場合）直した後に並びを入れ替えても、<code>shouldNotify</code> のテストが落ちないことを見て、元に戻した</li>
 </ul>
 
 <h2>更新履歴</h2>
-<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li></ul>
+<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li><li>2026-12-09：判断③に「そもそも何が問題なのか」の補足（たとえ話と、並びを入れ替えたときの実測）を追加</li><li>2026-12-13：判断③で C を選ぶ場合の順番（テストが先、直すのは後）と、チェックリスト2項目を追加</li></ul>
 
 <script>
 (function () {

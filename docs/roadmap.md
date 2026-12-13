@@ -38,5 +38,5 @@
 |---|---|
 | `findFirstByOrderByMeasuredAtDesc` が全地点の最新(FIXME) | N |
 | `"27123"` の重複(`IngestRunner` と `Scheduler`) | N |
-| `compareTo` が enum 宣言順に依存 | L(テストで守る) |
+| `compareTo` が enum 宣言順に依存 | L(③で C を選択。テストが緑になってから、区切りの数で比べる形に直す) |
 | 通知時間帯(設定項目)をどう持つか | K で判断し、M〜N で扱う |
