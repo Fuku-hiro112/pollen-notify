@@ -110,7 +110,7 @@
 <tr><td><code>src/test</code></td><td>テストは <code>PollenNotifyApplicationTests</code> の1つだけ。中身は空の <code>contextLoads()</code>（アプリ全体が起動できるかだけを見る）</td><td>ここに、あなたのテストクラスを足す</td></tr>
 <tr><td><code>build.gradle.kts</code></td><td>テスト用の部品はもう入っている（JUnit 6.0.3、AssertJ 3.27.7、Mockito 5.20.0、パラメータ化テスト用の <code>junit-jupiter-params</code>）</td><td><strong>依存の追加は不要</strong></td></tr>
 <tr><td><code>PollenLevel.of(int)</code></td><td>花粉数からレベルを選ぶ。区切りは 0 / 10 / 30 / 50。負の数は <code>IllegalArgumentException</code></td><td>テストする対象①</td></tr>
-<tr><td><code>NotificationDecision.shouldNotify()</code></td><td>レベルが「やや多い（<code>SLIGHTLY_MANY</code>）」以上なら <code>true</code>。比べ方は <code>compareTo</code> で、<strong>enum に書いた順番</strong>に頼っている（Javadoc にも書いてある）</td><td>テストする対象②</td></tr>
+<tr><td><code>NotificationDecision.shouldNotify()</code></td><td>レベルが「やや多い（<code>SLIGHTLY_MANY</code>）」以上なら <code>true</code>。比べ方は <code>compareTo</code> で、<strong>enum に書いた順番</strong>に頼っている（Javadoc にも書いてある）。<br><span class="cap">2026-12-13 追記：判断③の C で直し、今はレベルの下限値（<code>getLowerBound()</code>）で比べている</span></td><td>テストする対象②</td></tr>
 <tr><td><code>PollenNotificationScheduler</code>（81〜82行目）</td><td>上の2つを使って、通知するかを決めている</td><td>この2つが壊れると、通知が出ない／出すぎる</td></tr>
 </table>
 
@@ -141,6 +141,32 @@
 </svg>
 <figcaption>テストで狙うのは、色が切り替わる「区切りのちょうど前後」です</figcaption>
 </figure>
+
+<div class="box concept" id="what-a-test-does">
+<span class="box-label">🟢 テスト1つで、何をするのか</span>
+<p><strong>たとえ話：</strong>答えの付いたドリルです。「問題」と「正しい答え」を先に書いておき、プログラムに問題を解かせます。答えと合っていれば緑、1つでも違えば赤になり、どの問題で間違えたかが表示されます。丸付けは JUnit がやってくれます。</p>
+<p>テスト1つの中でやることは、次の3つだけです。</p>
+<ol>
+<li><strong>呼ぶ：</strong>テストしたいメソッドに、問題（入力）を渡して呼ぶ。</li>
+<li><strong>比べる：</strong>返ってきた値（実際）と、正しい答え（期待）を <code>assertThat(実際).isEqualTo(期待)</code> で比べる。</li>
+<li><strong>実行する：</strong>緑なら合格、赤なら不合格。赤のときは「期待：〇〇、実際：△△」が表示される。</li>
+</ol>
+<table>
+<tr><th>テストする対象</th><th>問題（入力）の例</th><th>正しい答え（期待）の例</th></tr>
+<tr><td>① <code>PollenLevel.of()</code></td><td>花粉数 <code>25</code></td><td><code>SLIGHTLY_MANY</code>（10 以上 30 未満だから）</td></tr>
+<tr><td>② <code>NotificationDecision.shouldNotify()</code></td><td>レベル <code>FEW</code></td><td><code>false</code>（「少ない」日は通知しない）</td></tr>
+</table>
+<p class="cap">例は1問ずつだけ載せています。どの値を問題にするか（どこを狙えば間違いを見つけやすいか）は、判断①で決めてください。</p>
+<p><strong>パラメータ化テスト（<code>@CsvSource</code>）なら、1行が1問です。</strong>行の中を「問題, 答え」の順に書きます。メソッドの引数の型を <code>PollenLevel</code> にすると、<code>"SLIGHTLY_MANY"</code> という文字は、JUnit が自動で enum に変えて渡してくれます（JUnit の公式ドキュメント「Implicit Conversion」）。</p>
+<pre><code>@CsvSource({
+    "25, SLIGHTLY_MANY",   // 1行 = 1問（問題の花粉数, 返ってくるはずのレベル）
+    // …ほかの問題を、判断①で決めた値で並べる
+})
+void （何を確かめるか分かる名前）(int 花粉数, PollenLevel 期待するレベル) {
+    // 1. of(花粉数) を呼ぶ   2. assertThat(実際).isEqualTo(期待) で比べる
+}</code></pre>
+<p><strong>今やる理由：</strong>判断③の C を実装する途中で、<code>shouldNotify</code> が一時的に「0 以上なら通知」になり、「少ない」日にも通知が出るコードになっていました。②の例の1問（<code>FEW</code> なら <code>false</code>）があれば、その場で赤くなって気づけました。課題N でしきい値を設定から読むように変えるときも、このテストが命綱になります。</p>
+</div>
 
 <h3>Phase 3 の地図（この課題の位置）</h3>
 <table>
@@ -315,7 +341,7 @@
 </ul>
 
 <h2>更新履歴</h2>
-<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li><li>2026-12-09：判断③に「そもそも何が問題なのか」の補足（たとえ話と、並びを入れ替えたときの実測）を追加</li><li>2026-12-13：判断③で C を選ぶ場合の順番（テストが先、直すのは後）と、チェックリスト2項目を追加</li><li>2026-12-13：C を先に実装したことと、入れ替えの確認結果を追記</li></ul>
+<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li><li>2026-12-09：判断③に「そもそも何が問題なのか」の補足（たとえ話と、並びを入れ替えたときの実測）を追加</li><li>2026-12-13：判断③で C を選ぶ場合の順番（テストが先、直すのは後）と、チェックリスト2項目を追加</li><li>2026-12-13：C を先に実装したことと、入れ替えの確認結果を追記</li><li>2026-12-13：1章に「テスト1つで、何をするのか」（呼ぶ→比べる→実行、@CsvSource の1行＝1問）を追加。1章の表の shouldNotify の説明を、今の比べ方に合わせて追記</li></ul>
 
 <script>
 (function () {
