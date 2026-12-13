@@ -314,6 +314,40 @@ void （何を確かめるか分かる名前）(int 花粉数, PollenLevel 期�
 <p class="cap">読み方：「<code>Assertions</code>（AssertJ）の <code>assertThat</code> の中に、<code>(boolean, Matcher)</code> を受け取るものが無い」という意味です。見分けるときは、ファイルの先頭の import を見てください。<code>is(…)</code> は Hamcrest のメソッドで、AssertJ の <code>Assertions</code> には <code>is</code> という static メソッドがありません（AssertJ 3.27.7 の jar を調べて確認）。import に <code>org.hamcrest</code> があれば、混ざっています。</p>
 </div>
 
+<div class="box warning" id="csv-is-text">
+<span class="box-label">🔴 <code>@CsvSource</code> の中は、ただの文字（Java のコードではない）</span>
+<p><code>@CsvSource</code> に書いた値は、Java のコードとしては読まれません。<strong>ただの文字</strong>として JUnit に渡り、JUnit がメソッドの引数の型に合わせて変換します。</p>
+<p><strong>たとえ話：</strong>注文票に手書きした品名です。お店の人（JUnit）は、書かれた文字をそのまま棚（enum の定数）から探します。「PollenLevel.FEW」と書くと、棚にその名前の品物は無いので、見つかりません。</p>
+<table>
+<tr><th>書いた文字</th><th>引数の型</th><th>JUnit が渡すもの</th><th>結果</th></tr>
+<tr><td><code>"FEW"</code></td><td><code>PollenLevel</code></td><td>定数 <code>FEW</code></td><td class="ok">思ったとおり</td></tr>
+<tr><td><code>"PollenLevel.FEW"</code></td><td><code>PollenLevel</code></td><td>（「PollenLevel.FEW」という名前の定数を探すが、無い）</td><td class="ng">変換できずに FAILED</td></tr>
+<tr><td><code>"null"</code></td><td><code>Exception</code></td><td><code>new Exception("null")</code>。Java の <code>null</code> ではない</td><td class="ng">思ったものと違う</td></tr>
+<tr><td><code>"IllegalArgumentException"</code></td><td><code>Exception</code></td><td><code>new Exception("IllegalArgumentException")</code>。その文字をメッセージに持つ、ただの <code>Exception</code></td><td class="ng">投げられた例外とは別物なので、<code>isEqualTo</code> で一致しない</td></tr>
+</table>
+<p class="cap">2026-12-14 に、実際のテストと、コピー環境で確かめた結果です。</p>
+<p>2行目のときは、次のエラーになります（2026-12-14 に、実際のテストで出たエラーです）。</p>
+<pre><code>ParameterResolutionException: Error converting parameter at index 0:
+  Failed to convert String "PollenLevel.FEW" to type com.fuku.pollen_notify.service.PollenLevel
+Caused by: java.lang.IllegalArgumentException:
+  No enum constant com.fuku.pollen_notify.service.PollenLevel.PollenLevel.FEW</code></pre>
+<p class="cap">読み方：「index 0」は1つ目の引数です（0 から数えます）。<code>PollenLevel.PollenLevel.FEW</code> と、<code>PollenLevel</code> が2回出ているのが手がかりです。型の名前の後ろに、あなたが書いた文字がそのまま付いています。これはテストを実行したときのエラーで、コンパイルは通るので、IntelliJ の赤線は出ません。Gradle の画面には <code>ParameterResolutionException at Optional.java:178</code> という短い形しか出ません。全文は <code>build/reports/tests/test/index.html</code>（ブラウザで開く）で読めます。</p>
+</div>
+
+<div class="box danger" id="try-catch-hides">
+<span class="box-label">🔴 例外のテストを try / catch で書くと、バグを見逃す</span>
+<p>「正常な値」と「例外」を1つのメソッドで、<code>try</code> / <code>catch</code> を使って確かめる形は、<strong>壊れていても緑になる</strong>ことがあります。</p>
+<p>コピー環境で、<code>of()</code> をわざと「負の数でも <code>FEW</code> を返す（例外を投げない）」ように壊して、試しました。</p>
+<table>
+<tr><th>実行したテスト</th><th>壊した <code>of()</code> での結果</th></tr>
+<tr><td>2026-12-14 時点の try / catch の形（<code>-1</code> の行の答えが <code>FEW</code>。<code>PollenLevel.</code> の書き方だけ直したもの）</td><td class="ng">9件全部が緑。壊れたことに気づけない</td></tr>
+<tr><td>例外のテストを別のメソッドにして、<code>assertThatThrownBy</code> で確かめたもの</td><td class="ok">赤になり、壊れたことに気づける。メッセージは <code>Expecting code to raise a throwable.</code>（例外が出るはずなのに、出なかった）</td></tr>
+</table>
+<p><strong>なぜ：</strong>例外が出なかったら、<code>try</code> 側に進んで <code>FEW</code> と比べ、合格してしまいます。「例外が出なければいけない」と確かめている行が、どこにもありません。</p>
+<p><strong>たとえ話：</strong>火災報知器の点検表に「鳴ったら OK。鳴らなかったら、部屋の温度を見て OK」と書いてあるようなものです。報知器が壊れて鳴らなくても、点検は合格になります。</p>
+<p>正常な値のテストと、例外のテストは、<strong>別のメソッドに分けます</strong>。例外の確かめ方は、3章の手順4の手がかりにあります。</p>
+</div>
+
 <div class="box warning">
 <span class="box-label">🟡 <code>@Test</code> の import 先</span>
 <p>IntelliJ の補完で、別のライブラリの <code>Test</code> が候補に出ることがあります。使うのは <code>org.junit.jupiter.api.Test</code> です（最初からある <code>PollenNotifyApplicationTests</code> と同じ）。</p>
@@ -358,7 +392,7 @@ void （何を確かめるか分かる名前）(int 花粉数, PollenLevel 期�
 </ul>
 
 <h2>更新履歴</h2>
-<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li><li>2026-12-09：判断③に「そもそも何が問題なのか」の補足（たとえ話と、並びを入れ替えたときの実測）を追加</li><li>2026-12-13：判断③で C を選ぶ場合の順番（テストが先、直すのは後）と、チェックリスト2項目を追加</li><li>2026-12-13：C を先に実装したことと、入れ替えの確認結果を追記</li><li>2026-12-13：1章に「テスト1つで、何をするのか」（呼ぶ→比べる→実行、@CsvSource の1行＝1問）を追加。1章の表の shouldNotify の説明を、今の比べ方に合わせて追記</li><li>2026-12-13：4章に「assertThat は2種類ある（AssertJ と Hamcrest）」を追加（実際に出たコンパイルエラーと読み方つき）</li></ul>
+<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li><li>2026-12-09：判断③に「そもそも何が問題なのか」の補足（たとえ話と、並びを入れ替えたときの実測）を追加</li><li>2026-12-13：判断③で C を選ぶ場合の順番（テストが先、直すのは後）と、チェックリスト2項目を追加</li><li>2026-12-13：C を先に実装したことと、入れ替えの確認結果を追記</li><li>2026-12-13：1章に「テスト1つで、何をするのか」（呼ぶ→比べる→実行、@CsvSource の1行＝1問）を追加。1章の表の shouldNotify の説明を、今の比べ方に合わせて追記</li><li>2026-12-13：4章に「assertThat は2種類ある（AssertJ と Hamcrest）」を追加（実際に出たコンパイルエラーと読み方つき）</li><li>2026-12-14：4章に「@CsvSource の中は、ただの文字」と「例外のテストを try / catch で書くと、バグを見逃す」を追加（実際のテストで出たエラーと、コピー環境でわざと壊して試した結果つき）</li></ul>
 
 <script>
 (function () {
