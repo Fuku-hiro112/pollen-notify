@@ -8,6 +8,7 @@ public enum PollenLevel {
     MANY(30, "多いでしょう"),
     VERY_MANY(50, "非常に多いでしょう");
 
+    @Getter
     private final int lowerBound;
     @Getter
     private final String label;

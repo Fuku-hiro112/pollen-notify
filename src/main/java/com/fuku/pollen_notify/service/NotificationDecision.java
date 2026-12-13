@@ -4,11 +4,10 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class NotificationDecision {
-    private static final PollenLevel NOTIFY_FROM_LEVEL = PollenLevel.SLIGHTLY_MANY;
+    private static final int NOTIFY_FROM_COUNT = PollenLevel.SLIGHTLY_MANY.getLowerBound();
 
     /**
-     * 通知すべきか判定する。花粉レベルが通知開始レベル({@code SLIGHTLY_MANY}、「やや多い」)以上なら true。
-     * 比較は enum の宣言順に依存する({@link PollenLevel} の並び順を変えると結果が変わる)。
+     * 通知すべきか判定する。花粉数が通知開始レベルの({@code SLIGHTLY_MANY}、「やや多い」)花粉数以上なら true。
      */
-    public boolean shouldNotify(PollenLevel pollenLevel) { return pollenLevel.compareTo(NOTIFY_FROM_LEVEL) >= 0;}
+    public boolean shouldNotify(PollenLevel pollenLevel) { return pollenLevel.getLowerBound() >= NOTIFY_FROM_COUNT;}
 }
