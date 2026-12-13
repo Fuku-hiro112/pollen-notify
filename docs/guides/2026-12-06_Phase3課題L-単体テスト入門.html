@@ -297,6 +297,23 @@ void （何を確かめるか分かる名前）(int 花粉数, PollenLevel 期�
 <p>JUnit にも <code>assertEquals(期待, 実際)</code> がありますが、AssertJ の <code>assertThat(実際).isEqualTo(期待)</code> とは、書く順番が逆です。逆に書いても、合っているときは通ります。失敗したときだけ「期待：MANY、実際：FEW」の表示があべこべになり、読み間違えます。このプロジェクトの技術スタックは AssertJ なので、そちらにそろえてください。</p>
 </div>
 
+<div class="box warning" id="two-assertthat">
+<span class="box-label">🔴 assertThat は2種類ある（AssertJ と Hamcrest を混ぜるとコンパイルエラー）</span>
+<p>テスト用の部品には、AssertJ のほかに <span class="term" tabindex="0" data-tooltip="AssertJ より古くからある、テストの確認用ライブラリ。is() や equalTo() などの「マッチャー」を組み合わせて書く">Hamcrest</span> も入っています。どちらにも <code>assertThat</code> という名前のメソッドがあり、<strong>形が違います。</strong></p>
+<table>
+<tr><th></th><th>AssertJ（このプロジェクトで使う）</th><th>Hamcrest</th></tr>
+<tr><td>書き方</td><td><code>assertThat(実際).isEqualTo(期待)</code></td><td><code>assertThat(実際, is(期待))</code></td></tr>
+<tr><td>引数の数</td><td><strong>1つ</strong>（確かめたい値だけ）。後ろに <code>.isEqualTo(…)</code> などをつなげる<br><span class="cap">リスト用に引数2つの形も少しあるが、2つ目に <code>is(…)</code> を受け取る形は無い</span></td><td><strong>2つ</strong>。2つ目に <code>is(…)</code> などを渡す</td></tr>
+<tr><td>import</td><td><code>org.assertj.core.api.Assertions.assertThat</code></td><td><code>org.hamcrest.MatcherAssert.assertThat</code> と <code>org.hamcrest.Matchers.is</code></td></tr>
+</table>
+<p><strong>たとえ話：</strong>同じ「コンセント」という名前でも、国によって差し込み口の形が違うようなものです。AssertJ の差し込み口（引数1つ）に、Hamcrest のプラグ（引数2つ）は刺さりません。</p>
+<p>AssertJ の <code>assertThat</code> を import したまま、Hamcrest の書き方で引数を2つ渡すと、次のエラーになります（2026-12-13 に、実際のコードで出たエラーです）。</p>
+<pre><code>エラー: assertThatに適切なメソッドが見つかりません(boolean,Matcher&lt;Boolean&gt;)
+    メソッド Assertions.&lt;T#1&gt;assertThat(T#1)は使用できません
+      (実引数リストと仮引数リストの長さが異なります)</code></pre>
+<p class="cap">読み方：「<code>Assertions</code>（AssertJ）の <code>assertThat</code> の中に、<code>(boolean, Matcher)</code> を受け取るものが無い」という意味です。見分けるときは、ファイルの先頭の import を見てください。<code>is(…)</code> は Hamcrest のメソッドで、AssertJ の <code>Assertions</code> には <code>is</code> という static メソッドがありません（AssertJ 3.27.7 の jar を調べて確認）。import に <code>org.hamcrest</code> があれば、混ざっています。</p>
+</div>
+
 <div class="box warning">
 <span class="box-label">🟡 <code>@Test</code> の import 先</span>
 <p>IntelliJ の補完で、別のライブラリの <code>Test</code> が候補に出ることがあります。使うのは <code>org.junit.jupiter.api.Test</code> です（最初からある <code>PollenNotifyApplicationTests</code> と同じ）。</p>
@@ -341,7 +358,7 @@ void （何を確かめるか分かる名前）(int 花粉数, PollenLevel 期�
 </ul>
 
 <h2>更新履歴</h2>
-<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li><li>2026-12-09：判断③に「そもそも何が問題なのか」の補足（たとえ話と、並びを入れ替えたときの実測）を追加</li><li>2026-12-13：判断③で C を選ぶ場合の順番（テストが先、直すのは後）と、チェックリスト2項目を追加</li><li>2026-12-13：C を先に実装したことと、入れ替えの確認結果を追記</li><li>2026-12-13：1章に「テスト1つで、何をするのか」（呼ぶ→比べる→実行、@CsvSource の1行＝1問）を追加。1章の表の shouldNotify の説明を、今の比べ方に合わせて追記</li></ul>
+<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li><li>2026-12-09：判断③に「そもそも何が問題なのか」の補足（たとえ話と、並びを入れ替えたときの実測）を追加</li><li>2026-12-13：判断③で C を選ぶ場合の順番（テストが先、直すのは後）と、チェックリスト2項目を追加</li><li>2026-12-13：C を先に実装したことと、入れ替えの確認結果を追記</li><li>2026-12-13：1章に「テスト1つで、何をするのか」（呼ぶ→比べる→実行、@CsvSource の1行＝1問）を追加。1章の表の shouldNotify の説明を、今の比べ方に合わせて追記</li><li>2026-12-13：4章に「assertThat は2種類ある（AssertJ と Hamcrest）」を追加（実際に出たコンパイルエラーと読み方つき）</li></ul>
 
 <script>
 (function () {
