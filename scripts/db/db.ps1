@@ -17,6 +17,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }   # 日本語の表示を UTF-8 にそろえる
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
 function Write-Step($msg) { Write-Host "[db] $msg" }
@@ -91,8 +92,11 @@ try {
     } else {
         Write-Step "起動します(port $Port。ログ: $log)"
         # 見えない別のウィンドウで起動する。このウィンドウを閉じても DB は止まらない
+        # Start-Process -Wait は子のプロセス(起動した DB)の終了まで待ってしまうので使わず、pg_ctl 本体の終了だけを待つ
         $p = Start-Process -FilePath $pgctl -ArgumentList @('-D', "`"$DataDir`"", '-l', "`"$log`"", '-o', "`"-p $Port`"", '-w', '-t', '60', 'start') `
-            -WindowStyle Hidden -Wait -PassThru
+            -WindowStyle Hidden -PassThru
+        $null = $p.Handle   # 終了コードを後で読めるようにする(Windows PowerShell 5.1 対策)
+        $p.WaitForExit()
         if ($p.ExitCode -ne 0) {
             Write-Step '起動に失敗しました。ログの最後:'
             if (Test-Path $log) { Get-Content $log -Tail 15 | Out-Host }
