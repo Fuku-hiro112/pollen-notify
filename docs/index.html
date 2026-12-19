@@ -79,50 +79,50 @@
 
 <!-- DASHBOARD:START -->
 <section id="dashboard" class="dash">
-<h2>📊 ダッシュボード <span class="dash-updated">更新 2026-12-13</span></h2>
+<h2>📊 ダッシュボード <span class="dash-updated">更新 2026-12-19</span></h2>
 <p class="dash-note">この表示は <code>docs/roadmap.md</code> と各フォルダの資料から自動で作っています（<code>python scripts/docs/update_dashboard.py</code>）。</p>
 <div class="dash-grid">
 <div class="dash-card dash-now"><h3>いまやること</h3>
-<p class="dash-big">Phase 3 課題L <span class="chip chip-doing">進行中</span></p><p>テスト入門: 純ロジック(<code>PollenLevel</code> / <code>NotificationDecision</code>)の単体テスト</p>
-<p><a class="dash-link" href="guides/2026-12-06_Phase3課題L-単体テスト入門.html">ガイドを開く →</a></p>
+<p class="dash-big">Phase 3 課題M <span class="chip chip-doing">進行中</span></p><p>通知設定の取得・更新 REST API(Controller / DTO / バリデーション / エラー応答)</p>
+<p><a class="dash-link" href="guides/2026-12-19_Phase3課題M-通知設定のREST-API.html">ガイドを開く →</a></p>
 </div>
 <div class="dash-card"><h3>課題の進捗</h3>
-<p class="dash-big">6 / 10 完了 <span class="dash-sub">(60%)</span></p>
-<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="10" aria-valuenow="6" aria-label="課題の進捗">
-<span class="seg-done" style="width:60.0%"></span>
+<p class="dash-big">7 / 10 完了 <span class="dash-sub">(70%)</span></p>
+<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="10" aria-valuenow="7" aria-label="課題の進捗">
+<span class="seg-done" style="width:70.0%"></span>
 <span class="seg-doing" style="width:10.0%"></span>
 </div>
-<p class="dash-sub">完了 6 ／ 進行中 1 ／ 未着手 3</p>
+<p class="dash-sub">完了 7 ／ 進行中 1 ／ 未着手 2</p>
 </div>
-<div class="dash-card"><h3>ドキュメント</h3><p class="dash-big">24 件</p><ul class="docbars">
-<li><span class="docbars-name">Guides</span><span class="docbars-bar"><span class="badge-guide" style="width:100.0%"></span></span><span class="docbars-n">10</span></li>
-<li><span class="docbars-name">References</span><span class="docbars-bar"><span class="badge-ref" style="width:100.0%"></span></span><span class="docbars-n">10</span></li>
-<li><span class="docbars-name">Design Decisions</span><span class="docbars-bar"><span class="badge-design" style="width:10.0%"></span></span><span class="docbars-n">1</span></li>
-<li><span class="docbars-name">Plans</span><span class="docbars-bar"><span class="badge-plan" style="width:30.0%"></span></span><span class="docbars-n">3</span></li>
+<div class="dash-card"><h3>ドキュメント</h3><p class="dash-big">25 件</p><ul class="docbars">
+<li><span class="docbars-name">Guides</span><span class="docbars-bar"><span class="badge-guide" style="width:100.0%"></span></span><span class="docbars-n">11</span></li>
+<li><span class="docbars-name">References</span><span class="docbars-bar"><span class="badge-ref" style="width:90.9%"></span></span><span class="docbars-n">10</span></li>
+<li><span class="docbars-name">Design Decisions</span><span class="docbars-bar"><span class="badge-design" style="width:9.1%"></span></span><span class="docbars-n">1</span></li>
+<li><span class="docbars-name">Plans</span><span class="docbars-bar"><span class="badge-plan" style="width:27.3%"></span></span><span class="docbars-n">3</span></li>
 </ul></div>
 </div>
 <div class="dash-card"><h3>フェーズ別の課題</h3><div class="table-wrap"><table class="dash-table"><thead><tr><th class="col-phase">Phase</th><th class="col-id">課題</th><th>内容</th><th class="col-state">状態</th></tr></thead><tbody>
 <tr><td rowspan="2"><strong>Phase 2</strong><br><span class="dash-sub">取り込み・しきい値判定・Discord通知</span><br><span class="chip chip-done">完了</span></td><td><a href="guides/2026-10-09_Phase2ガイド-しきい値判定とDiscord通知.html">F〜I</a></td><td>しきい値判定 / 通知ポート+Discord / @Scheduled / 動作確認</td><td><span class="chip chip-done">完了</span></td></tr>
 <tr><td><a href="guides/2026-11-03_Phase2課題J-runのエラー処理ヒント.html">J</a></td><td>run() のエラー処理(404・失敗通知・鮮度チェック)</td><td><span class="chip chip-done">完了</span> <span class="dash-sub">(下記の Claude 作業を除く)</span></td></tr>
 <tr><td rowspan="5"><strong>Phase 3</strong><br><span class="dash-sub">通知設定を REST API で管理(API設計・認証・テスト)</span><br><span class="chip chip-doing">進行中</span></td><td><a href="guides/2026-11-15_Phase3課題K-通知設定の保存.html">K</a></td><td>通知設定を DB に保存する(Flyway V3 + Entity + Repository)</td><td><span class="chip chip-done">完了</span></td></tr>
-<tr><td><a href="guides/2026-12-06_Phase3課題L-単体テスト入門.html">L</a></td><td>テスト入門: 純ロジック(<code>PollenLevel</code> / <code>NotificationDecision</code>)の単体テスト</td><td><span class="chip chip-doing">進行中</span></td></tr>
-<tr><td>M</td><td>通知設定の取得・更新 REST API(Controller / DTO / バリデーション / エラー応答)</td><td><span class="chip chip-todo">未着手</span></td></tr>
+<tr><td><a href="guides/2026-12-06_Phase3課題L-単体テスト入門.html">L</a></td><td>テスト入門: 純ロジック(<code>PollenLevel</code> / <code>NotificationDecision</code>)の単体テスト</td><td><span class="chip chip-done">完了</span></td></tr>
+<tr><td><a href="guides/2026-12-19_Phase3課題M-通知設定のREST-API.html">M</a></td><td>通知設定の取得・更新 REST API(Controller / DTO / バリデーション / エラー応答)</td><td><span class="chip chip-doing">進行中</span></td></tr>
 <tr><td>N</td><td>設定を通知判定に反映する(<code>Scheduler</code> が設定を読む。<code>CITY_CODE</code> 固定・全地点最新値の問題も解消)</td><td><span class="chip chip-todo">未着手</span></td></tr>
 <tr><td>O</td><td>認証(設定APIを守る)</td><td><span class="chip chip-todo">未着手</span></td></tr>
 </tbody></table></div></div>
 <div class="dash-grid dash-grid2"><div class="dash-card"><h3>最近の資料</h3><ul class="recent">
+<li><span class="doc-meta">2026-12-19</span> <span class="badge badge-guide">Guides</span> <a href="guides/2026-12-19_Phase3課題M-通知設定のREST-API.html">Phase 3 課題M：通知設定を見る・変える REST API</a></li>
 <li><span class="doc-meta">2026-12-06</span> <span class="badge badge-guide">Guides</span> <a href="guides/2026-12-06_Phase3課題L-単体テスト入門.html">Phase 3 課題L：単体テスト入門（PollenLevel と NotificationDecision）</a></li>
 <li><span class="doc-meta">2026-12-06</span> <span class="badge badge-ref">References</span> <a href="references/2026-12-06_Flywayのチェックサム.html">Flyway のチェックサムと、適用済みのマイグレーションを書き換えない理由</a></li>
 <li><span class="doc-meta">2026-11-29</span> <span class="badge badge-ref">References</span> <a href="references/2026-11-29_Entityの保存と入力チェックと時刻.html">Entity の保存・入力チェック・時刻でつまずいた所</a></li>
 <li><span class="doc-meta">2026-11-29</span> <span class="badge badge-ref">References</span> <a href="references/2026-11-29_DB型とJava型の対応表.html">DB の列の型と Java の型の対応表</a></li>
 <li><span class="doc-meta">2026-11-28</span> <span class="badge badge-ref">References</span> <a href="references/2026-11-28_外部キーの持ち方.html">外部キーの持ち方（@ManyToOne と Long）</a></li>
-<li><span class="doc-meta">2026-11-23</span> <span class="badge badge-ref">References</span> <a href="references/2026-11-23_使用アノテーション説明書.html">使用アノテーション説明書（このプロジェクトで使っているもの）</a></li>
 </ul></div>
 <div class="dash-card"><h3>残っている作業</h3>
 <p class="dash-sub">Claude の作業（<code>roadmap.md</code> の未チェック）</p>
 <ul><li>J(g): e2e の CSV を「今日の日付(JST)」で生成するよう直し、「今日のデータ無し」シナリオを追加して全体実行・結果表を報告</li><li>課題Jガイドの「現状」表示を✅に更新</li></ul>
-<p class="dash-sub">繰り越し（該当する課題で扱う）：4 件</p>
-<ul><li><code>findFirstByOrderByMeasuredAtDesc</code> が全地点の最新(FIXME) <span class="dash-sub">→ 課題N</span></li><li><code>&quot;27123&quot;</code> の重複(<code>IngestRunner</code> と <code>Scheduler</code>) <span class="dash-sub">→ 課題N</span></li><li>通知判定は、設定値と**実際の花粉数**を比べる(2026-12-13 決定。レベルの下限値ではない)。設定値とちょうど等しいときも通知する(「以上」。2026-12-13 決定) <span class="dash-sub">→ 課題N</span></li><li>通知時間帯(設定項目)をどう持つか <span class="dash-sub">→ 課題K で判断し、M〜N で扱う</span></li></ul>
+<p class="dash-sub">繰り越し（該当する課題で扱う）：5 件</p>
+<ul><li><code>findFirstByOrderByMeasuredAtDesc</code> が全地点の最新(FIXME) <span class="dash-sub">→ 課題N</span></li><li><code>&quot;27123&quot;</code> の重複(<code>IngestRunner</code> と <code>Scheduler</code>) <span class="dash-sub">→ 課題N</span></li><li>通知判定は、設定値と**実際の花粉数**を比べる(2026-12-13 決定。レベルの下限値ではない)。設定値とちょうど等しいときも通知する(「以上」。2026-12-13 決定) <span class="dash-sub">→ 課題N</span></li><li>通知時間帯(設定項目)をどう持つか <span class="dash-sub">→ 課題K で判断し、M〜N で扱う</span></li><li>設定 API の Controller のテスト(<code>@WebMvcTest</code> / <code>MockMvcTester</code>)。M では curl と e2e で確かめ、「認証なしは断られる」を確かめる O でまとめて学ぶ(2026-12-19 決定) <span class="dash-sub">→ 課題O</span></li></ul>
 </div></div>
 </section>
 <!-- DASHBOARD:END -->
@@ -133,6 +133,12 @@
 <p style="color: #4b5563;">プロジェクト全体の進め方・Phase 単位の手順を示すドキュメント。「これから何をするか」を最初に読む。</p>
 
 <ul class="doc-list">
+  <li>
+    <a href="guides/2026-12-19_Phase3課題M-通知設定のREST-API.html">Phase 3 課題M：通知設定を見る・変える REST API</a>
+    <span class="doc-meta">2026-12-19</span>
+    <span class="phase-badge">Phase 3</span>
+    <p class="doc-desc">初めての Controller。課題K で保存した通知設定を、GET で見て PUT（または PATCH）で変える API を作る。設計判断5つ（URL と誰の設定か／PUT か PATCH か／入力チェックの場所／エラー応答の形／entity の値の変え方）、curl で試す表（期待は自分で書く）。IllegalArgumentException が 500 になること、400 の2種類、時刻が秒つきで返ることなどを、実際にサーバーを起動して確かめた結果つき。答えのコードは載せず、チェックリストで進捗管理。</p>
+  </li>
   <li>
     <a href="guides/2026-12-06_Phase3課題L-単体テスト入門.html">Phase 3 課題L：単体テスト入門（PollenLevel と NotificationDecision）</a>
     <span class="doc-meta">2026-12-06</span>
@@ -316,6 +322,7 @@ docs/
 <h2>🗓 時系列（最近の更新順）</h2>
 <table>
 <tr><th>日付</th><th>カテゴリ</th><th>ドキュメント</th></tr>
+<tr><td>2026-12-19</td><td><span class="badge badge-guide">Guide</span></td><td><a href="guides/2026-12-19_Phase3課題M-通知設定のREST-API.html">Phase 3 課題M：通知設定を見る・変える REST API</a></td></tr>
 <tr><td>2026-12-06</td><td><span class="badge badge-guide">Guide</span></td><td><a href="guides/2026-12-06_Phase3課題L-単体テスト入門.html">Phase 3 課題L：単体テスト入門（PollenLevel と NotificationDecision）</a></td></tr>
 <tr><td>2026-12-06</td><td><span class="badge badge-ref">Ref</span></td><td><a href="references/2026-12-06_Flywayのチェックサム.html">Flyway のチェックサムと、適用済みのマイグレーションを書き換えない理由</a></td></tr>
 <tr><td>2026-11-29</td><td><span class="badge badge-ref">Ref</span></td><td><a href="references/2026-11-29_Entityの保存と入力チェックと時刻.html">Entity の保存・入力チェック・時刻でつまずいた所</a></td></tr>

@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 3 課題M：通知設定を見る・変える REST API</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { background-color: #FBFAF7; color: #1F2530; }
+  body { font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+         max-width: 900px; margin: 0 auto; padding: 2rem; line-height: 1.8; font-size: 16px; }
+  h1 { border-bottom: 3px solid #1F6B4A; padding-bottom: 0.5rem; font-size: 1.7rem; }
+  h2 { border-left: 5px solid #1F6B4A; padding-left: 0.6rem; margin-top: 2.6rem; font-size: 1.3rem; }
+  h3 { margin-top: 1.6rem; font-size: 1.1rem; }
+  a { color: #1D4F91; }
+  .lead { color: #4A5361; }
+  .step-num { display: inline-block; background: #B23A2E; color: #FFFFFF; border-radius: 50%;
+              width: 1.9rem; height: 1.9rem; line-height: 1.9rem; text-align: center; margin-right: 0.5rem; font-size: 1rem; }
+
+  /* tooltip */
+  .term { border-bottom: 1px dotted #1D4F91; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tooltip); position: absolute; left: 0; top: 1.7em; z-index: 10;
+    width: max-content; max-width: 320px; white-space: normal;
+    background: #1F2530; color: #F5F6F8; padding: 0.5rem 0.7rem; border-radius: 6px;
+    font-size: 0.88rem; line-height: 1.5; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  }
+
+  /* 色分けボックス: 背景は淡色、文字は濃色で固定 */
+  .box { padding: 0.9rem 1.1rem; margin: 1rem 0; border-radius: 6px; border-left: 5px solid; color: #1F2530; }
+  .box > :first-child { margin-top: 0; } .box > :last-child { margin-bottom: 0; }
+  .box-label { font-weight: bold; display: block; margin-bottom: 0.3rem; }
+  .concept        { background: #E7F4EC; border-color: #1F6B4A; }
+  .implementation { background: #E6EFFA; border-color: #1D4F91; }
+  .warning        { background: #FBF0CC; border-color: #A06A00; }
+  .danger         { background: #F9E1DD; border-color: #B23A2E; }
+  .tip            { background: #EDE8F8; border-color: #5B3FA8; }
+  .user-task      { background: #FFFFFF; border: 2px dashed #1F6B4A; border-left-width: 5px; }
+
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; background: #FFFFFF; }
+  th, td { border: 1px solid #C9CEC4; padding: 0.5rem 0.8rem; text-align: left; vertical-align: top; }
+  th { background: #EEF0EA; }
+  td.fill { background: #FFFBEA; color: #1F2530; padding: 0.3rem; }
+  td.fill textarea { width: 100%; box-sizing: border-box; min-height: 3.2rem; resize: vertical;
+                     font: inherit; font-size: 0.92rem; line-height: 1.5; padding: 0.3rem 0.4rem;
+                     background: #FFFFFF; color: #1F2530; border: 1px solid #9AA09A; border-radius: 4px; }
+  td.fill textarea:focus { outline: 2px solid #1D4F91; border-color: #1D4F91; }
+  td.fill textarea::placeholder { color: #6A7380; }
+  .save-note { color: #4A5361; font-size: 0.9rem; margin-bottom: 0; }
+  td.ok { background: #E7F4EC; } td.ng { background: #F9E1DD; }
+  .cap { color: #4A5361; font-size: 0.9rem; }
+  code { background: #EEF0EA; color: #1F2530; padding: 0.1rem 0.4rem; border-radius: 3px; font-size: 0.9em; }
+  pre { background: #F1F3EE; color: #1F2530; border: 1px solid #D8DCD4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: transparent; padding: 0; }
+  .ln { color: #6A7380; user-select: none; }
+  .hl { background: #F9E1DD; }
+
+  .toc { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.8rem 1.5rem; border-radius: 6px; }
+  .toc ol { margin: 0.3rem 0; }
+  .diagram { margin: 1.5rem 0; text-align: center; background: #FFFFFF; border: 1px solid #D8DCD4; border-radius: 6px; padding: 0.5rem; }
+  .diagram svg { max-width: 100%; height: auto; }
+  .diagram figcaption { color: #4A5361; font-size: 0.9rem; }
+
+  details { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.7rem 1rem; border-radius: 6px; margin: 0.5rem 0; }
+  summary { cursor: pointer; font-weight: bold; }
+  .ab { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 700px) { .ab { grid-template-columns: 1fr; } body { padding: 1rem; } }
+
+  /* checklist */
+  ul.checklist { list-style: none; padding-left: 0; }
+  ul.checklist li { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.35rem 0; }
+  ul.checklist input[type=checkbox] { margin-top: 0.45rem; width: 1.1rem; height: 1.1rem; flex: none; }
+  ul.checklist li.done .check-body { text-decoration: line-through; color: #5A6472; }
+  .progress-bar { background: #DDE0D8; border-radius: 99px; height: 10px; overflow: hidden; }
+  .progress-fill { background: #1F6B4A; height: 100%; width: 0; transition: width .2s; }
+  .progress-label { font-weight: bold; margin: 0.5rem 0 0.3rem; }
+  .reset-btn { margin: 0.4rem 0; background: #FFFFFF; color: #1F2530; border: 1px solid #9AA09A; border-radius: 4px; padding: 0.2rem 0.7rem; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<h1>Phase 3 課題M：通知設定を見る・変える REST API</h1>
+<p class="lead">対象：新しく作る Controller・DTO・Service、<code>NotificationPreference</code>（値を変えるメソッドを足す） ／ 作成日 2026-12-19<br>
+このページは <strong>答えではなくヒント</strong>です。コードは書いていません。書くのはあなたです（<span class="term" tabindex="0" data-tooltip="このプロジェクトは学習が第一目的。Claudeは実装を代行せず、設計相談・レビュー・ヒント出しに徹する約束">メンター方針</span>）。</p>
+
+<nav class="toc">
+<strong>目次</strong>
+<ol>
+  <li><a href="#now">今のコードと、この課題の位置づけ</a></li>
+  <li><a href="#design">設計の判断（あなたが決める）</a></li>
+  <li><a href="#steps">進め方（書く順番）</a></li>
+  <li><a href="#pitfalls">ハマりやすい所</a></li>
+  <li><a href="#claude">実装後に私（Claude）がやること</a></li>
+  <li><a href="#check">理解度チェック</a></li>
+  <li><a href="#next">次にやること（チェックリスト）</a></li>
+</ol>
+</nav>
+
+<h2 id="now">1. 今のコードと、この課題の位置づけ</h2>
+
+<div class="box tip">
+<span class="box-label">🟣 たとえ話：お店に「受付窓口」を作る</span>
+<p>課題K で、注文票（通知設定）を棚（DB）にしまえるようになりました。でも今は、注文票を見たり書き換えたりするには、棚を直接開ける（SQL を打つ）しかありません。</p>
+<p>この課題では <strong>受付窓口</strong> を作ります。お客さんが窓口で「私の注文票を見せて」「ここを書き換えて」と頼めるようにします。</p>
+<ul>
+<li><strong>窓口係</strong> ＝ <span class="term" tabindex="0" data-tooltip="HTTP のリクエスト（URL とメソッド）を受け取って、どの処理を呼ぶかを決めるクラス。@RestController を付ける">Controller</span>。頼みごとを受け取り、奥の係に回す。</li>
+<li><strong>受付用紙と控え</strong> ＝ <span class="term" tabindex="0" data-tooltip="Data Transfer Object。層の間でデータを運ぶだけの入れ物。ここでは、API で受け取る形・返す形">DTO</span>。お客さんが書く用紙（リクエスト）と、渡す控え（レスポンス）。</li>
+<li><strong>記入漏れのチェック</strong> ＝ <span class="term" tabindex="0" data-tooltip="入力チェック。決まりに合わない値（0 以下の数、空欄など）を受け付けないこと">バリデーション</span>。</li>
+<li><strong>断るときの返事の仕方</strong> ＝ エラー応答。「用紙の書き方が違います（400）」「その注文票はありません（404）」と、理由が分かる形で返す。</li>
+</ul>
+</div>
+
+<h3>今のコード（2026-12-19 に読んで確かめたこと）</h3>
+<table>
+<tr><th>場所</th><th>今どうなっているか</th><th>この課題との関係</th></tr>
+<tr><td><code>NotificationPreference</code>（entity）</td><td>項目は <code>userId</code>・<code>observationPointId</code>・<code>notifyPollenCount</code>・<code>notifyTime</code>・<code>createdAt</code>・<code>updatedAt</code>。作る入口は <code>of()</code> だけで、中で値をチェックしている（花粉数が 0 以下なら <code>IllegalArgumentException</code> など）。<strong>値を変えるメソッドは無い</strong>（setter も無い）</td><td>更新するには、値を変える手段が要る（判断⑤）</td></tr>
+<tr><td><code>@PreUpdate</code> の <code>onUpdated()</code></td><td>更新の直前に、<code>updatedAt</code> を今の時刻にする</td><td>更新日時は自分で入れなくてよい</td></tr>
+<tr><td><code>NotificationPreferenceRepository</code></td><td><code>findByUserId(Long)</code> がある（結果は <code>Optional</code>）</td><td>「この人の設定」を取るのに使える</td></tr>
+<tr><td><code>ObservationPointRepository</code></td><td><code>JpaRepository</code> を継承しているので、<code>existsById</code> や <code>findById</code> が最初から使える</td><td>「その地点は本当にあるか」を確かめるのに使える</td></tr>
+<tr><td><code>V4__seed_notification_preferences.sql</code></td><td>ユーザー1人（山田 太郎）と、その設定（地点 <code>27123</code>、花粉数 10、<code>07:00</code>）を入れている</td><td>最初に GET で見えるはずのデータ</td></tr>
+<tr><td>Controller</td><td><strong>まだ1つも無い</strong></td><td>この課題で初めて作る</td></tr>
+<tr><td><code>build.gradle.kts</code></td><td><code>spring-boot-starter-webmvc</code> と <code>spring-boot-starter-validation</code> が、もう入っている</td><td>足す依存は無い</td></tr>
+</table>
+
+<figure class="diagram">
+<svg viewBox="0 0 860 220" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="15">
+  <defs><marker id="ar" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1F2530"/></marker></defs>
+  <rect x="10" y="70" width="130" height="70" rx="8" fill="#FFFFFF" stroke="#1F2530"/>
+  <text x="75" y="100" text-anchor="middle" fill="#1F2530">curl など</text>
+  <text x="75" y="122" text-anchor="middle" fill="#4A5361" font-size="13">（お客さん）</text>
+  <rect x="200" y="70" width="140" height="70" rx="8" fill="#E6EFFA" stroke="#1D4F91"/>
+  <text x="270" y="100" text-anchor="middle" fill="#1F2530">Controller</text>
+  <text x="270" y="122" text-anchor="middle" fill="#4A5361" font-size="13">（窓口係）★新規</text>
+  <rect x="400" y="70" width="130" height="70" rx="8" fill="#FBF0CC" stroke="#A06A00"/>
+  <text x="465" y="100" text-anchor="middle" fill="#1F2530">Service</text>
+  <text x="465" y="122" text-anchor="middle" fill="#4A5361" font-size="13">（奥の係）★新規</text>
+  <rect x="590" y="70" width="130" height="70" rx="8" fill="#E7F4EC" stroke="#1F6B4A"/>
+  <text x="655" y="100" text-anchor="middle" fill="#1F2530">Repository</text>
+  <text x="655" y="122" text-anchor="middle" fill="#4A5361" font-size="13">（棚係）既存</text>
+  <rect x="760" y="70" width="90" height="70" rx="8" fill="#FFFFFF" stroke="#1F2530"/>
+  <text x="805" y="110" text-anchor="middle" fill="#1F2530">DB</text>
+  <line x1="140" y1="90" x2="198" y2="90" stroke="#1F2530" marker-end="url(#ar)"/>
+  <line x1="200" y1="120" x2="142" y2="120" stroke="#1F2530" marker-end="url(#ar)"/>
+  <line x1="340" y1="105" x2="398" y2="105" stroke="#1F2530" marker-end="url(#ar)"/>
+  <line x1="530" y1="105" x2="588" y2="105" stroke="#1F2530" marker-end="url(#ar)"/>
+  <line x1="720" y1="105" x2="758" y2="105" stroke="#1F2530" marker-end="url(#ar)"/>
+  <text x="170" y="45" text-anchor="middle" fill="#1D4F91" font-size="13">受付用紙</text>
+  <text x="170" y="62" text-anchor="middle" fill="#1D4F91" font-size="13">（リクエスト DTO）</text>
+  <text x="170" y="165" text-anchor="middle" fill="#1D4F91" font-size="13">控え</text>
+  <text x="170" y="182" text-anchor="middle" fill="#1D4F91" font-size="13">（レスポンス DTO）</text>
+  <text x="430" y="200" text-anchor="middle" fill="#4A5361" font-size="13">entity は窓口の外に出さない（中だけで使う）</text>
+</svg>
+<figcaption>この課題で作る流れ。窓口の外とやり取りするのは DTO で、entity は中だけで使う</figcaption>
+</figure>
+
+<h3>Phase 3 の地図（この課題の位置）</h3>
+<table>
+<tr><th>課題</th><th>内容</th><th>状態</th></tr>
+<tr><td>K</td><td>通知設定を DB に保存する</td><td>✅ 完了</td></tr>
+<tr><td>L</td><td>テスト入門（<code>PollenLevel</code> / <code>NotificationDecision</code> の単体テスト）</td><td>✅ 完了</td></tr>
+<tr><td><strong>M</strong></td><td>通知設定を見る・変える REST API（<strong>いまここ</strong>）</td><td>進行中</td></tr>
+<tr><td>N</td><td>設定を通知判定に反映する</td><td>未着手</td></tr>
+<tr><td>O</td><td>認証（設定 API を守る）</td><td>未着手</td></tr>
+</table>
+
+<div class="box warning">
+<span class="box-label">🟡 この課題でやらないこと</span>
+<ul>
+<li><strong>認証（O）</strong>：この課題の API は、誰でも呼べます。手元の PC だけで動かしてください。</li>
+<li><strong>通知判定が設定を読むようにする（N）</strong>：設定を API で変えても、通知の判定はまだ固定値のままです。</li>
+<li><strong>設定の新規作成・削除</strong>：見る（GET）と変える（PUT または PATCH）だけにします。V4 で入れた1件を相手にします。</li>
+<li><strong>Controller のテスト</strong>（<code>@WebMvcTest</code>）：課題O で「ログインしていないと断られる」ことを確かめるときに、同じ道具を使います。そこでまとめて学びます。この課題の動作確認は、<code>curl</code> と、私が動かす e2e で行います（5章）。</li>
+</ul>
+</div>
+
+<h2 id="design">2. 設計の判断（あなたが決める）</h2>
+<p>書き始める前に、次の5つを決めて、表に書いてください。書いた内容は、このブラウザに自動で保存されます。</p>
+
+<h3>① URL と「誰の設定か」をどう表すか</h3>
+<table>
+<tr><th>案</th><th>URL の例</th><th>良い点</th><th>気になる点</th></tr>
+<tr><td>A</td><td><code>GET /api/users/{userId}/notification-preference</code></td><td>誰の設定かが URL を見れば分かる。ユーザーが増えても、そのまま使える</td><td>認証（O）が入るまでは、他人の ID を入れれば、他人の設定を見られる・変えられる</td></tr>
+<tr><td>B</td><td><code>GET /api/notification-preference</code>（ユーザー ID は、今はコードの中で 1 に固定）</td><td>URL が短い。O で「ログインしている人」に差し替えるのが簡単</td><td>固定の数字がコードに埋まる（課題N で直す <code>"27123"</code> と同じ種類の問題）。別のユーザーで試せない</td></tr>
+<tr><td colspan="2">あなたの選択と理由</td><td colspan="2" class="fill"><textarea data-save="d1" placeholder="例：A。理由は…"></textarea></td></tr>
+</table>
+<p class="cap">手がかり：URL の中の <code>{userId}</code> を受け取るのは <code>@PathVariable</code>。調べる語は「REST リソース設計」。</p>
+
+<h3>② 変えるときは PUT か PATCH か</h3>
+<div class="box concept">
+<span class="box-label">🟢 HTTP メソッドは「何をしてほしいか」の合図</span>
+<p>同じ URL でも、頼み方で意味が変わります。<strong>GET</strong> は「見せて」、<strong>PUT</strong> は「この内容で丸ごと置き換えて」、<strong>PATCH</strong> は「ここだけ書き換えて」です。たとえると、PUT は注文票を新しい1枚と取り替えること、PATCH は修正液で一部だけ直すことです。</p>
+</div>
+<table>
+<tr><th>案</th><th>中身</th><th>良い点</th><th>気になる点</th></tr>
+<tr><td>A</td><td>PUT：項目を全部送る</td><td>「送らなかった項目」をどう扱うか迷わない。全部の項目に「必須」のチェックを付ければよい</td><td>1項目だけ変えたいときも、全部送る</td></tr>
+<tr><td>B</td><td>PATCH：変えたい項目だけ送る</td><td>送る量が少ない</td><td>「送られなかった」と「空（null）を送った」を見分ける必要があり、ぐっと難しくなる</td></tr>
+<tr><td colspan="2">あなたの選択と理由</td><td colspan="2" class="fill"><textarea data-save="d2" placeholder="例：A。理由は…"></textarea></td></tr>
+</table>
+
+<h3>③ 入力チェックをどこでするか</h3>
+<p>今は entity の <code>of()</code> が、作るときに値をチェックしています。API から来た値を、どこで確かめるかを決めます。</p>
+<table>
+<tr><th>案</th><th>中身</th><th>良い点</th><th>気になる点</th></tr>
+<tr><td>A</td><td>リクエスト DTO の項目に <code>@NotNull</code> や <code>@Positive</code> を付ける（<span class="term" tabindex="0" data-tooltip="Bean Validation。項目に付けた @NotNull などの決まりを、Spring が自動で確かめる仕組み。@Valid を付けた引数が対象">Bean Validation</span>）</td><td>窓口で弾ける。決まりに合わないと、何も書かなくても <strong>400</strong> が返る（4章の実測）</td><td>entity と同じ決まりを、2か所に書くことになる</td></tr>
+<tr><td>B</td><td>entity のチェック（<code>of()</code> や判断⑤の変更メソッド）だけに任せる</td><td>決まりが1か所にまとまる</td><td>何もしないと、<code>IllegalArgumentException</code> は <strong>500</strong> になる（4章の実測）。400 に変える仕組みを自分で書く必要がある</td></tr>
+<tr><td>C</td><td>両方</td><td>窓口で弾き、最後に entity でも守る（二重の守り）</td><td>書く量が多い。2か所の決まりがずれると、分かりにくい</td></tr>
+<tr><td colspan="2">あなたの選択と理由</td><td colspan="2" class="fill"><textarea data-save="d3" placeholder="例：C。理由は…"></textarea></td></tr>
+</table>
+<p class="cap">たとえ話：A は受付で記入漏れを見る係、B は金庫番が最後に確かめる係です。B だけだと、記入漏れのお客さんにも「金庫が壊れました（500）」と返してしまいます。</p>
+
+<h3>④ エラー応答の形</h3>
+<p>断るとき、何を返すかです。実際にサーバーを起動して、同じ間違いを送ったときに返ってきたものを並べます（2026-12-19、使い捨てのコントローラで実測）。</p>
+<table>
+<tr><th>送ったもの</th><th>何も設定しないとき</th><th><code>spring.mvc.problemdetails.enabled=true</code> にしたとき</th></tr>
+<tr><td><code>@Positive</code> を付けた数に <code>0</code></td><td>400<br><code>{"timestamp":"…","status":400,"error":"Bad Request","path":"…"}</code></td><td>400（<code>application/problem+json</code>）<br><code>{"detail":"Invalid request content.","instance":"…","status":400,"title":"Bad Request"}</code></td></tr>
+<tr><td>時刻を <code>"7:30"</code>（読めない形）</td><td>400（本文は上と同じ形）</td><td>400<br><code>"detail":"Failed to read request"</code></td></tr>
+<tr><td>コードの中で <code>IllegalArgumentException</code></td><td>500<br><code>{"timestamp":"…","status":500,"error":"Internal Server Error","path":"…"}</code></td><td>500（<strong>左と同じ形のまま</strong>。problem 形式にならない）</td></tr>
+</table>
+<p class="cap">どちらの形でも、「どの項目が、なぜだめか」は返ってきません。返したいなら、自分で書き足す必要があります。</p>
+<table>
+<tr><th>案</th><th>中身</th><th>良い点</th><th>気になる点</th></tr>
+<tr><td>A</td><td>Spring Boot の既定のまま</td><td>何も書かなくていい</td><td>400 の理由が分からない。自分の例外は 500 になる</td></tr>
+<tr><td>B</td><td><span class="term" tabindex="0" data-tooltip="RFC 9457 で決められた、HTTP API のエラー応答の標準の形。type / title / status / detail / instance の項目を持つ。Spring では ProblemDetail クラス">Problem Details</span>（RFC 9457）にそろえる</td><td>世の中の標準の形。Spring に <code>ProblemDetail</code> というクラスがある</td><td>自分の例外（<code>IllegalArgumentException</code> や「見つからない」）は、自分でこの形に変える必要がある</td></tr>
+<tr><td>C</td><td>自分で決めた形（自分の record を返す）</td><td>自由に決められる</td><td>形を決めて、全部の例外を自分で面倒を見る</td></tr>
+<tr><td colspan="2">あなたの選択と理由</td><td colspan="2" class="fill"><textarea data-save="d4" placeholder="例：B。理由は…"></textarea></td></tr>
+</table>
+<p class="cap">手がかり：例外を受け止めて応答に変えるのは <code>@ExceptionHandler</code>。全部の Controller に効かせるなら <code>@RestControllerAdvice</code> のクラスに書く。B なら <code>ResponseEntityExceptionHandler</code> を継承する方法もある（Spring の公式ドキュメント「Error Responses」）。</p>
+
+<h3>⑤ entity の値をどう変えるか</h3>
+<table>
+<tr><th>案</th><th>中身</th><th>良い点</th><th>気になる点</th></tr>
+<tr><td>A</td><td>setter を足す（Lombok の <code>@Setter</code> など）</td><td>すぐ書ける</td><td>どこからでも好きな値を入れられる。<code>of()</code> でしているチェックを、すり抜けられる</td></tr>
+<tr><td>B</td><td>「設定を変える」意味のメソッドを1つ作る。中でチェックしてから値を入れる</td><td>チェックが entity の中に集まる。Phase 4（DDD）の考え方に近い</td><td>メソッドの名前と引数を考える手間がある</td></tr>
+<tr><td>C</td><td>古い設定を消して、<code>of()</code> で作り直す</td><td><code>of()</code> をそのまま使える</td><td><code>id</code> と <code>createdAt</code>（作った日時）が変わり、「いつから使っている設定か」が分からなくなる</td></tr>
+<tr><td colspan="2">あなたの選択と理由</td><td colspan="2" class="fill"><textarea data-save="d5" placeholder="例：B。理由は…"></textarea></td></tr>
+</table>
+<p class="save-note">表の入力欄は、このブラウザの localStorage に自動保存されます。</p>
+
+<h2 id="steps">3. 進め方（書く順番）</h2>
+<ol>
+<li><strong>判断①〜⑤を表に書く。</strong></li>
+<li><strong>まず GET だけを作る。</strong>返す形のレスポンス DTO → Service の「取る」メソッド → Controller の順に書く。
+  <br><span class="cap">手がかり：Controller には <code>@RestController</code>、GET には <code>@GetMapping</code>。DTO は Java の <code>record</code> で書けます（項目と、値を取り出すメソッドが自動でできる）。置き場所は、新しく <code>controller</code> パッケージを作るか、既存の <code>dto</code> に足すか、自分で決めて構いません（<a href="2026-06-14_レイヤー構成とパッケージの役割.html">レイヤー構成とパッケージの役割</a>）。設定が見つからないときにどうするかは、手順7で決めます。最初は、見つかる場合だけで構いません。</span></li>
+<li><strong>動かして見る。</strong><code>docker compose up -d</code> で DB を起動し、アプリを起動して、<code>curl</code> で GET を送る。V4 で入れた設定が JSON で返ってくれば成功です。
+  <br><span class="cap">手がかり：ポートの設定は無いので、既定の 8080 です。Windows なら <code>curl.exe</code> と書くと確実です（4章）。</span></li>
+<li><strong>entity に「値を変える手段」を足す（判断⑤）。</strong>判断③で entity にもチェックを置くなら、ここに書く。</li>
+<li><strong>PUT（または PATCH）を作る。</strong>受け取る形のリクエスト DTO → Service の「変える」メソッド → Controller。
+  <br><span class="cap">手がかり：本文（JSON）を受け取るのは <code>@RequestBody</code>。Service の「変える」メソッドには <code>@Transactional</code>（<code>org.springframework.transaction.annotation</code>）。調べる語は「変更検知（dirty checking）」：<code>@Transactional</code> の中で、DB から取った entity の値を変えると、<code>save</code> を呼ばなくても、終わりに UPDATE されます。<code>updatedAt</code> は <code>@PreUpdate</code> が入れます。</span></li>
+<li><strong>入力チェックを付ける（判断③）。</strong>
+  <br><span class="cap">手がかり：チェックの印は <code>jakarta.validation.constraints</code> の <code>@NotNull</code>・<code>@Positive</code> など。Controller の引数に <code>@Valid</code> を付けないと、印を付けても確かめられません。</span></li>
+<li><strong>「無い」ときを決める。</strong>そのユーザーの設定が無いとき、送られた地点 ID が無いときに、何を返すか。
+  <br><span class="cap">手がかり：「無い」は普通 404。地点があるかは <code>existsById</code>。応答に変えるのは、判断④で決めた仕組み（<code>@ExceptionHandler</code> など）。</span></li>
+<li><strong>エラー応答の形をそろえる（判断④）。</strong></li>
+<li><strong>下の表の全部を <code>curl</code> で試し、期待どおりか見る。</strong>期待する結果は、先に自分で書いておいてください（書いた結果が、この API の仕様になります）。</li>
+</ol>
+
+<table>
+<tr><th>試すこと</th><th>期待する結果（ステータスと、返ってくるもの）</th></tr>
+<tr><td>設定を見る（GET）</td><td class="fill"><textarea data-save="t1" placeholder="例：200。地点・花粉数・時刻が返る"></textarea></td></tr>
+<tr><td>正しい値で変える → もう一度 GET</td><td class="fill"><textarea data-save="t2"></textarea></td></tr>
+<tr><td>花粉数を <code>0</code> にして変える</td><td class="fill"><textarea data-save="t3"></textarea></td></tr>
+<tr><td>花粉数の項目を送らない</td><td class="fill"><textarea data-save="t4"></textarea></td></tr>
+<tr><td>時刻を <code>"7:30"</code> で送る</td><td class="fill"><textarea data-save="t5"></textarea></td></tr>
+<tr><td>存在しない地点 ID で変える</td><td class="fill"><textarea data-save="t6"></textarea></td></tr>
+<tr><td>設定の無いユーザー（判断①で A のとき）</td><td class="fill"><textarea data-save="t7"></textarea></td></tr>
+</table>
+
+<div class="box tip">
+<span class="box-label">🟣 詰まったら</span>
+<p>まず、アプリのログ（コンソール）の一番下の例外を読んでください。<code>show-sql: true</code> なので、実際に流れた SQL も見えます。それでも分からないときは、送った <code>curl</code> のコマンドと、返ってきたステータス・本文を添えて聞いてください。</p>
+</div>
+
+<h2 id="pitfalls">4. ハマりやすい所</h2>
+
+<div class="box danger" id="iae-500">
+<span class="box-label">🔴 何もしないと、<code>IllegalArgumentException</code> は 500（サーバーの故障扱い）</span>
+<p>entity の <code>of()</code> は、決まりに合わない値に <code>IllegalArgumentException</code> を投げます。これを Controller の外まで投げっぱなしにすると、Spring Boot は <strong>500 Internal Server Error</strong> を返します（2章④の表、2026-12-19 に実測）。</p>
+<p>500 は「サーバーが壊れた」という意味です。本当はお客さんの書き間違い（400）なのに、お店の故障に見えてしまいます。<code>spring.mvc.problemdetails.enabled=true</code> にしても、この例外は 500 のままでした。</p>
+<p>判断③で B か C を選んだら、この例外を 400 に変える所（<code>@ExceptionHandler</code>）が要ります。</p>
+</div>
+
+<div class="box warning" id="two-400">
+<span class="box-label">🟡 400 には2種類ある（「読めない」と「読めたが決まり違反」）</span>
+<table>
+<tr><th>種類</th><th>例</th><th>Spring の中で起きる例外</th><th>ProblemDetail 有効時の <code>detail</code>（実測）</th></tr>
+<tr><td>JSON として読めない</td><td>時刻が <code>"7:30"</code>、数の所に <code>"abc"</code>、<code>int</code> の項目が無い・<code>null</code></td><td><code>HttpMessageNotReadableException</code></td><td><code>Failed to read request</code></td></tr>
+<tr><td>読めたが、決まりに合わない</td><td><code>@Positive</code> の数に <code>0</code>、<code>@NotNull</code> の項目が無い</td><td><code>MethodArgumentNotValidException</code></td><td><code>Invalid request content.</code></td></tr>
+</table>
+<p class="cap">どちらも、何も設定しないときの本文は <code>"error":"Bad Request"</code> だけで区別できません。例外の名前を調べるときは、上の列を使ってください（例外の名前も、2026-12-19 に実際に送って確かめました）。表の <code>int</code> の行は、Spring Boot 4.0.6（Jackson 3.1.2）で、項目を送らないときと <code>null</code> を送ったときの両方を試し、どちらも 400 でした。</p>
+</div>
+
+<div class="box warning" id="time-format">
+<span class="box-label">🟡 時刻は、返すとき「秒つき」になる</span>
+<p><code>LocalTime</code> の項目を JSON で返すと、<code>07:00</code> ではなく <code>"07:00:00"</code> になりました。受け取るときは <code>"07:30"</code> も <code>"07:30:00"</code> も読めます。<code>"7:30"</code>（時が1桁）は読めずに 400 でした（2026-12-19、Spring Boot 4.0.6 で実測）。</p>
+<p>「受け取る形」と「返す形」が違っても困らないか、困るなら返す形をどうするかは、あなたが決めて構いません。困らなければ、そのままで十分です。</p>
+</div>
+
+<div class="box warning">
+<span class="box-label">🟡 entity をそのまま返さない</span>
+<p>Controller から entity を直接返しても、JSON にはなります。でも、そうすると <strong>API の形が DB の形に縛られます</strong>。列を1つ足しただけで API の返す形が変わり、<code>createdAt</code> のような「お客さんに見せる必要の無い項目」も出ていきます。<a href="2026-06-14_レイヤー構成とパッケージの役割.html">レイヤー構成のガイド</a>の「dto は外から来たデータの形、entity は DB に保存する形」と同じ理由です。</p>
+</div>
+
+<div class="box warning">
+<span class="box-label">🟡 存在しない地点 ID は、DB が断る</span>
+<p><code>notification_preferences.observation_point_id</code> には、V3 で <code>REFERENCES observation_points(id)</code>（<span class="term" tabindex="0" data-tooltip="外部キー制約。別の表に存在しない値を入れようとすると、DB が保存を断る決まり">外部キー制約</span>）が付いています。無い地点 ID で保存しようとすると、DB が断り、例外になります。何もしなければ、上の <code>IllegalArgumentException</code> と同じく 500 です。先に <code>existsById</code> で確かめて、自分で決めた応答（手順7）を返してください。</p>
+</div>
+
+<div class="box tip">
+<span class="box-label">🟣 Windows で curl を使うとき</span>
+<p>Windows に付いている古い PowerShell（5.1）では、<code>curl</code> が別のコマンド（<code>Invoke-WebRequest</code>）の別名になっています。<code>curl.exe</code> と書けば、どの PowerShell でも本物の curl が動きます（この PC の PowerShell 7.6 では、<code>curl</code> は <code>C:\Windows\system32\curl.exe</code> でした）。</p>
+<p>JSON の <code>"</code> をコマンドの中に書くと、シェルによって崩れることがあります。JSON をファイルに書いて、<code>curl.exe -X PUT -H "Content-Type: application/json" --data "@ファイル名" URL</code> のように渡すと、崩れません。</p>
+</div>
+
+<h2 id="claude">5. 実装後に私（Claude）がやること</h2>
+<div class="box implementation">
+<span class="box-label">🔵 e2e に API の確認を足す</span>
+<p>隔離 e2e（<code>scripts/e2e/run.sh</code>）に、この API のシナリオを足します（e2e のスクリプトは学習対象外なので、私が書きます）。3章の表の「試すこと」を、あなたが書いた期待のとおりに返るか、検証用の DB で確かめます。実際の Discord と開発 DB には触れません。今ある通知のシナリオが、全部 PASS のままであることも確かめます。結果は「シナリオ／期待／実測」の表で報告します。</p>
+</div>
+
+<h2 id="check">理解度チェック</h2>
+<details><summary>Q1. Controller から entity をそのまま返さず、DTO を返すのはなぜ？</summary><p>API の形と DB の形を、別々に変えられるようにするため。entity を返すと、列を足しただけで API の返す形が変わり、<code>createdAt</code> のような見せる必要の無い項目も出ていく。</p></details>
+<details><summary>Q2. 400 と 500 は、それぞれ「誰のせい」を表す？</summary><p>400 番台は、頼んだ側（クライアント）の間違い。500 番台は、サーバー側の問題。お客さんの書き間違いに 500 を返すと、「お店が壊れた」と誤解される。</p></details>
+<details><summary>Q3. <code>@Valid</code> を付け忘れると、DTO に <code>@Positive</code> を付けていても、何が起きる？</summary><p>チェックされずに、値がそのまま中に入る。0 が entity まで届き、entity の <code>of()</code> や変更メソッドにチェックが無ければ、そのまま保存される。チェックがあれば <code>IllegalArgumentException</code> になり、何もしなければ 500。</p></details>
+<details><summary>Q4. <code>@Transactional</code> の中で entity の値を変えると、<code>save</code> を呼ばなくても保存されるのはなぜ？</summary><p>JPA が、取ってきた entity の最初の状態を覚えていて、トランザクションの終わりに今の状態と比べ、変わっていれば UPDATE を流すから（変更検知）。<code>@Transactional</code> が無いと、この「終わり」の区切りが無いので、保存されない。</p></details>
+
+<h2 id="next">次にやること（チェックリスト）</h2>
+<p>実装はあなたが書きます。詰まったら最低1時間は自分で試してから、ヒントを求めてください。</p>
+<ul class="checklist">
+  <li>判断①（URL と誰の設定か）を表に書いた</li>
+  <li>判断②（PUT か PATCH か）を表に書いた</li>
+  <li>判断③（入力チェックの場所）を表に書いた</li>
+  <li>判断④（エラー応答の形）を表に書いた</li>
+  <li>判断⑤（entity の値の変え方）を表に書いた</li>
+  <li>GET を作り、<code>curl</code> で V4 の設定が JSON で返ってきた</li>
+  <li>entity に「値を変える手段」を足した</li>
+  <li>PUT（または PATCH）を作り、変えた値が GET で見えた</li>
+  <li>入力チェックを付け、花粉数 <code>0</code> が 400 になった</li>
+  <li>「無い」とき（設定・地点）の応答を作った</li>
+  <li>エラー応答の形を、判断④のとおりにそろえた</li>
+  <li>3章の表に期待を書き、全部を <code>curl</code> で試して、期待どおりだった</li>
+  <li>「400 と 500 の違い」と「<code>@Valid</code> が無いと何が起きるか」を、自分の言葉で説明できる</li>
+</ul>
+
+<h2>更新履歴</h2>
+<ul><li>2026-12-19：新規作成（課題Lの完了を受けて作成）。2章④と4章の応答は、使い捨てのコントローラを実際のサーバーとして起動して確かめた結果</li></ul>
+
+<script>
+(function () {
+  const PAGE_KEY = 'pollen-notify:phase3-m-rest-api';
+
+  function nearestSectionId(el) {
+    let n = el;
+    while (n) {
+      let p = n.previousElementSibling;
+      while (p) {
+        if (/^H[1-6]$/.test(p.tagName) && p.id) return p.id;
+        p = p.previousElementSibling;
+      }
+      if (n.id) return n.id;
+      n = n.parentElement;
+    }
+    return 'root';
+  }
+
+  function setup(ul, idx) {
+    const sectionKey = nearestSectionId(ul);
+    const items = Array.from(ul.children).filter(c => c.tagName === 'LI');
+
+    items.forEach((li, i) => {
+      if (li.querySelector(':scope > input[type="checkbox"]')) return;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.id = `${PAGE_KEY}:${sectionKey}:${idx}:${i}`;
+      const body = document.createElement('span');
+      body.className = 'check-body';
+      while (li.firstChild) body.appendChild(li.firstChild);
+      li.appendChild(cb);
+      li.appendChild(body);
+      if (localStorage.getItem(cb.id) === '1') { cb.checked = true; li.classList.add('done'); }
+      cb.addEventListener('change', () => {
+        li.classList.toggle('done', cb.checked);
+        localStorage.setItem(cb.id, cb.checked ? '1' : '0');
+        update();
+      });
+    });
+
+    const wrap = document.createElement('div');
+    wrap.innerHTML =
+      '<div class="progress-label"><span class="progress-text"></span></div>' +
+      '<div class="progress-bar"><div class="progress-fill"></div></div>' +
+      '<div class="checklist-controls"><button type="button" class="reset-btn">リセット</button></div>';
+    ul.parentNode.insertBefore(wrap, ul);
+
+    function update() {
+      const total = items.length;
+      const done = items.filter(li => li.classList.contains('done')).length;
+      wrap.querySelector('.progress-text').textContent =
+        `${done} / ${total} 完了` + (done === total && total > 0 ? ' 🎉' : '');
+      wrap.querySelector('.progress-fill').style.width = (total ? (done / total * 100) : 0) + '%';
+    }
+
+    wrap.querySelector('.reset-btn').addEventListener('click', () => {
+      if (!confirm('このチェックリストの状態をリセットしますか？')) return;
+      items.forEach(li => {
+        const cb = li.querySelector(':scope > input[type="checkbox"]');
+        if (cb) { cb.checked = false; li.classList.remove('done'); localStorage.removeItem(cb.id); }
+      });
+      update();
+    });
+    update();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('ul.checklist').forEach((ul, i) => setup(ul, i));
+  });
+})();
+
+/* 設計判断の表：textarea[data-save] を localStorage に自動保存 */
+(function () {
+  const PAGE_KEY = 'pollen-notify:phase3-m-rest-api';
+  const keyOf = el => `${PAGE_KEY}:fill:${el.dataset.save}`;
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('textarea[data-save]').forEach(el => {
+      const saved = localStorage.getItem(keyOf(el));
+      if (saved !== null) el.value = saved;
+      el.addEventListener('input', () => localStorage.setItem(keyOf(el), el.value));
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -28,8 +28,8 @@
 | 課題 | 内容 | 状態 | ガイド |
 |---|---|---|---|
 | K | 通知設定を DB に保存する(Flyway V3 + Entity + Repository) | 完了 | `guides/2026-11-15_Phase3課題K-通知設定の保存.html` |
-| L | テスト入門: 純ロジック(`PollenLevel` / `NotificationDecision`)の単体テスト | 進行中 | `guides/2026-12-06_Phase3課題L-単体テスト入門.html` |
-| M | 通知設定の取得・更新 REST API(Controller / DTO / バリデーション / エラー応答) | 未着手 | - |
+| L | テスト入門: 純ロジック(`PollenLevel` / `NotificationDecision`)の単体テスト | 完了 | `guides/2026-12-06_Phase3課題L-単体テスト入門.html` |
+| M | 通知設定の取得・更新 REST API(Controller / DTO / バリデーション / エラー応答) | 進行中 | `guides/2026-12-19_Phase3課題M-通知設定のREST-API.html` |
 | N | 設定を通知判定に反映する(`Scheduler` が設定を読む。`CITY_CODE` 固定・全地点最新値の問題も解消) | 未着手 | - |
 | O | 認証(設定APIを守る) | 未着手 | - |
 
@@ -40,3 +40,4 @@
 | `"27123"` の重複(`IngestRunner` と `Scheduler`) | N |
 | 通知判定は、設定値と**実際の花粉数**を比べる(2026-12-13 決定。レベルの下限値ではない)。設定値とちょうど等しいときも通知する(「以上」。2026-12-13 決定) | N |
 | 通知時間帯(設定項目)をどう持つか | K で判断し、M〜N で扱う |
+| 設定 API の Controller のテスト(`@WebMvcTest` / `MockMvcTester`)。M では curl と e2e で確かめ、「認証なしは断られる」を確かめる O でまとめて学ぶ(2026-12-19 決定) | O |
