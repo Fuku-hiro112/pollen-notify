@@ -19,6 +19,12 @@ POLLEN_PORT=18081
 APP_PORT=18082
 DEV_CONTAINER="pollen-notify-db"
 
+# 道具(Python / Java / DB)を決める。PC に無ければ setup.cmd が用意した持ち運び用を使う
+. "$SCRIPT_DIR/lib_db.sh"
+pn_find_python || exit 2
+pn_find_java || exit 2
+e2e_db_check || exit 2
+
 CSV_FILE="$WORK/_pollen.csv"
 DISCORD_LOG="$WORK/_discord.jsonl"
 POLLEN_LOG="$WORK/_pollen_requests.log"
@@ -61,22 +67,13 @@ stop_app() {
 cleanup() {
   stop_app
   if [ -n "$FAKE_PID" ]; then kill "$FAKE_PID" 2>/dev/null; fi
-  docker rm -f "$DB_CONTAINER" >/dev/null 2>&1
+  e2e_db_stop
   if [ "${E2E_KEEP:-0}" != "1" ] && [ -z "${E2E_WORKDIR:-}" ]; then rm -rf "$WORK"; fi
 }
 trap cleanup EXIT
 
 src_fingerprint() {
   (cd "$REPO" && find src scripts -type f -print0 | sort -z | xargs -0 sha1sum | sha1sum | cut -d' ' -f1)
-}
-
-dev_db_fingerprint() {
-  local u d
-  u="$(grep -E '^POSTGRES_USER=' "$REPO/.env" 2>/dev/null | cut -d= -f2 | tr -d '\r ')"
-  d="$(grep -E '^POSTGRES_DB=' "$REPO/.env" 2>/dev/null | cut -d= -f2 | tr -d '\r ')"
-  docker exec "$DEV_CONTAINER" psql -U "$u" -d "$d" -At \
-    -c "select count(*) || '|' || coalesce(max(created_at)::text,'') from pollen_measurements" 2>/dev/null \
-    || echo "unavailable"
 }
 
 count_non_race_errors() { # $1=app log -> duplicate key 由来ではない ERROR イベントの数
@@ -102,8 +99,6 @@ gen_csv() { # last_value prior_peak("-"=なし) | no-data
   done
 }
 
-test_psql() { docker exec "$DB_CONTAINER" psql -U e2e -d e2e -At -c "$1" 2>/dev/null; }
-
 set_status() { # pollen_status discord_status : ダミーサーバーが返すHTTPステータスを切り替える
   echo "$1" > "$POLLEN_STATUS_FILE"
   echo "$2" > "$DISCORD_STATUS_FILE"
@@ -127,7 +122,7 @@ launch_app() { # name -> 0=起動した / 1=起動失敗(record済み)
     SERVER_PORT="$APP_PORT" \
     LOGGING_LEVEL_ORG_HIBERNATE_SQL=WARN LOGGING_LEVEL_ORG_HIBERNATE_ORM_JDBC_BIND=WARN \
     SPRING_JPA_SHOW_SQL=false \
-    java -jar "$JAR" > "$APP_LOG" 2>&1) &
+    "$PN_JAVA" -jar "$JAR" > "$APP_LOG" 2>&1) &
   APP_PID=$!
 
   local started=0 i
@@ -164,7 +159,7 @@ run_failure_scenario() { # name pollen_status discord_status kind(not-found|inge
   skipped="$(grep -a ' INFO ' "$APP_LOG" | grep -ac 'PollenNotificationScheduler.*citycode=27123, date=')"  # 404 を info で skip したログ
   escaped="$(grep -ac 'Unexpected error occurred in scheduled task' "$APP_LOG")"             # run() から例外が漏れた印(Spring)
   stop_app
-  read -r total valid fail < <(python -I "$SCRIPT_DIR/fake_servers.py" summarize --discord-log "$DISCORD_LOG" | tr -d '\r')
+  read -r total valid fail < <("${PN_PY[@]}" -I "$SCRIPT_DIR/fake_servers.py" summarize --discord-log "$DISCORD_LOG" | tr -d '\r')
   cp "$APP_LOG" "$WORK/_app_${name//[^A-Za-z0-9]/_}.log" 2>/dev/null
   cp "$DISCORD_LOG" "$WORK/_discord_${name//[^A-Za-z0-9]/_}.jsonl" 2>/dev/null
 
@@ -202,7 +197,7 @@ run_scenario() { # name last prior_peak expect(zero|some)
   reqs="$(grep -ac 'citycode=27123' "$POLLEN_LOG")"
   latest="$(test_psql "select pollen_count from pollen_measurements order by measured_at desc limit 1")"
   stop_app
-  read -r total valid _ < <(python -I "$SCRIPT_DIR/fake_servers.py" summarize --discord-log "$DISCORD_LOG" | tr -d '\r')
+  read -r total valid _ < <("${PN_PY[@]}" -I "$SCRIPT_DIR/fake_servers.py" summarize --discord-log "$DISCORD_LOG" | tr -d '\r')
   cp "$APP_LOG" "$WORK/_app_${name//[^A-Za-z0-9]/_}.log" 2>/dev/null
   cp "$DISCORD_LOG" "$WORK/_discord_${name//[^A-Za-z0-9]/_}.jsonl" 2>/dev/null
   cause="$(grep -a -m1 'Caused by:' "$APP_LOG" | sed -E 's/^.*Caused by: //' | cut -c1-110)"
@@ -249,7 +244,7 @@ BEFORE_DEV="$(dev_db_fingerprint)"
 
 # cron だけを数秒おきに差し替える(コピー側のみ)
 SCHED="$SRC/src/main/java/com/fuku/pollen_notify/service/PollenNotificationScheduler.java"
-python -I "$SCRIPT_DIR/patch_cron.py" "$SCHED" || { log "cron の差し替えに失敗"; exit 2; }
+"${PN_PY[@]}" -I "$SCRIPT_DIR/patch_cron.py" "$SCHED" || { log "cron の差し替えに失敗"; exit 2; }
 
 log "ビルド中(コピー側)..."
 (cd "$SRC" && ./gradlew bootJar -x test -q > "$BUILD_LOG" 2>&1)
@@ -260,19 +255,12 @@ if [ -z "$JAR" ]; then
   exit 2
 fi
 
-log "検証用DBを起動(port $DB_PORT)"
-docker rm -f "$DB_CONTAINER" >/dev/null 2>&1
-docker run -d --name "$DB_CONTAINER" -p "$DB_PORT:5432" \
-  -e POSTGRES_DB=e2e -e POSTGRES_USER=e2e -e POSTGRES_PASSWORD=e2e postgres:16-alpine >/dev/null \
-  || { log "DB起動失敗"; exit 2; }
-for _ in $(seq 1 40); do
-  if docker exec "$DB_CONTAINER" pg_isready -U e2e -d e2e >/dev/null 2>&1; then break; fi
-  sleep 1
-done
+log "検証用DBを起動(port $DB_PORT、$DB_MODE)"
+e2e_db_start || { log "DB起動失敗($DB_MODE)"; exit 2; }
 
 log "ダミーDiscord(:$DISCORD_PORT)・ダミー花粉API(:$POLLEN_PORT)を起動"
 gen_csv 0 -
-python -I "$SCRIPT_DIR/fake_servers.py" serve \
+"${PN_PY[@]}" -I "$SCRIPT_DIR/fake_servers.py" serve \
   --discord-port "$DISCORD_PORT" --pollen-port "$POLLEN_PORT" \
   --csv-file "$CSV_FILE" --discord-log "$DISCORD_LOG" --pollen-log "$POLLEN_LOG" \
   --discord-status-file "$DISCORD_STATUS_FILE" --pollen-status-file "$POLLEN_STATUS_FILE" > "$WORK/_fake.log" 2>&1 &
@@ -308,8 +296,8 @@ if [ "$BEFORE_SRC" = "$AFTER_SRC" ]; then ok=0; fi
 record "source-untouched" "src/scripts が実行前後で不変" "${BEFORE_SRC:0:8} -> ${AFTER_SRC:0:8}" "$ok"
 
 ok=1
-if [ "$BEFORE_DEV" != "unavailable" ] && [ "$BEFORE_DEV" = "$AFTER_DEV" ]; then ok=0; fi
-record "dev-db-untouched" "開発DBの件数/最新created_at不変" "$BEFORE_DEV -> $AFTER_DEV" "$ok"
+if dev_db_untouched_ok "$BEFORE_DEV" "$AFTER_DEV"; then ok=0; fi
+record "dev-db-untouched" "開発DBの件数/最新created_at不変(停止中なら触れようがない)" "$BEFORE_DEV -> $AFTER_DEV" "$ok"
 
 ok=1
 if [ "$REAL_REFS" = "0" ]; then ok=0; fi

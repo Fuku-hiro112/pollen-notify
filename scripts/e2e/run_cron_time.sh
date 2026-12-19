@@ -20,6 +20,12 @@ POLLEN_PORT=18081
 APP_PORT=18082
 DEV_CONTAINER="pollen-notify-db"
 
+# 道具(Python / Java / DB)を決める。PC に無ければ setup.cmd が用意した持ち運び用を使う
+. "$SCRIPT_DIR/lib_db.sh"
+pn_find_python || exit 2
+pn_find_java || exit 2
+e2e_db_check || exit 2
+
 CSV_FILE="$WORK/_pollen.csv"
 DISCORD_LOG="$WORK/_discord.jsonl"
 POLLEN_LOG="$WORK/_pollen_requests.log"
@@ -52,20 +58,12 @@ stop_app() {
 cleanup() {
   stop_app
   if [ -n "$FAKE_PID" ]; then kill "$FAKE_PID" 2>/dev/null; fi
-  docker rm -f "$DB_CONTAINER" >/dev/null 2>&1
+  e2e_db_stop
   rm -rf "$WORK"
 }
 trap cleanup EXIT
 
 src_fingerprint() { (cd "$REPO" && find src scripts -type f -print0 | sort -z | xargs -0 sha1sum | sha1sum | cut -d' ' -f1); }
-dev_db_fingerprint() {
-  local u d
-  u="$(grep -E '^POSTGRES_USER=' "$REPO/.env" 2>/dev/null | cut -d= -f2 | tr -d '\r ')"
-  d="$(grep -E '^POSTGRES_DB=' "$REPO/.env" 2>/dev/null | cut -d= -f2 | tr -d '\r ')"
-  docker exec "$DEV_CONTAINER" psql -U "$u" -d "$d" -At \
-    -c "select count(*) || '|' || coalesce(max(created_at)::text,'') from pollen_measurements" 2>/dev/null \
-    || echo "unavailable"
-}
 discord_count() { if [ -f "$DISCORD_LOG" ]; then wc -l < "$DISCORD_LOG" | tr -d ' \r'; else echo 0; fi; }
 
 # ------------------------------------------------------------------ 準備
@@ -86,7 +84,7 @@ CRON="0 $T_MIN $T_HOUR * * *"
 TARGET_TXT="$(date -d "@$TARGET_EPOCH" +%H:%M:%S)"
 
 SCHED="$SRC/src/main/java/com/fuku/pollen_notify/service/PollenNotificationScheduler.java"
-python -I "$SCRIPT_DIR/patch_cron.py" "$SCHED" "$CRON" || { log "cron の差し替えに失敗"; exit 2; }
+"${PN_PY[@]}" -I "$SCRIPT_DIR/patch_cron.py" "$SCHED" "$CRON" || { log "cron の差し替えに失敗"; exit 2; }
 
 log "ビルド中(コピー側)..."
 (cd "$SRC" && ./gradlew bootJar -x test -q > "$BUILD_LOG" 2>&1)
@@ -98,15 +96,8 @@ if [ $(( TARGET_EPOCH - $(date +%s) )) -lt 50 ]; then
   log "ビルドに時間がかかり目標時刻が近すぎます。もう一度実行してください"; exit 2
 fi
 
-log "検証用DBを起動(port $DB_PORT)"
-docker rm -f "$DB_CONTAINER" >/dev/null 2>&1
-docker run -d --name "$DB_CONTAINER" -p "$DB_PORT:5432" \
-  -e POSTGRES_DB=e2e -e POSTGRES_USER=e2e -e POSTGRES_PASSWORD=e2e postgres:16-alpine >/dev/null \
-  || { log "DB起動失敗"; exit 2; }
-for _ in $(seq 1 40); do
-  if docker exec "$DB_CONTAINER" pg_isready -U e2e -d e2e >/dev/null 2>&1; then break; fi
-  sleep 1
-done
+log "検証用DBを起動(port $DB_PORT、$DB_MODE)"
+e2e_db_start || { log "DB起動失敗($DB_MODE)"; exit 2; }
 
 # しきい値(10)を超える値(15)を返すダミー花粉API。通知が出るかどうかが「時刻」だけで決まる状態にする
 echo "citycode,date,pollen" > "$CSV_FILE"
@@ -115,7 +106,7 @@ for h in $(seq 0 23); do
   printf '27123,2026-03-01T%02d:00:00+09:00,%s\n' "$h" "$v" >> "$CSV_FILE"
 done
 : > "$DISCORD_LOG"; : > "$POLLEN_LOG"
-python -I "$SCRIPT_DIR/fake_servers.py" serve \
+"${PN_PY[@]}" -I "$SCRIPT_DIR/fake_servers.py" serve \
   --discord-port "$DISCORD_PORT" --pollen-port "$POLLEN_PORT" \
   --csv-file "$CSV_FILE" --discord-log "$DISCORD_LOG" --pollen-log "$POLLEN_LOG" > "$WORK/_fake.log" 2>&1 &
 FAKE_PID=$!
@@ -133,7 +124,7 @@ REAL_REFS="$(grep -rIn 'discord.com' "$SRC" --exclude-dir=build --exclude-dir=.g
   POLLEN_API_BASE_URL="http://127.0.0.1:$POLLEN_PORT/pollen" \
   SERVER_PORT="$APP_PORT" \
   LOGGING_LEVEL_ORG_HIBERNATE_SQL=WARN LOGGING_LEVEL_ORG_HIBERNATE_ORM_JDBC_BIND=WARN SPRING_JPA_SHOW_SQL=false \
-  java -jar "$JAR" > "$APP_LOG" 2>&1) &
+  "$PN_JAVA" -jar "$JAR" > "$APP_LOG" 2>&1) &
 APP_PID=$!
 
 STARTED_EPOCH=0
@@ -173,7 +164,7 @@ fi
 
 AFTER_SRC="$(src_fingerprint)"; AFTER_DEV="$(dev_db_fingerprint)"
 record "source-untouched" "src/scripts が実行前後で不変" "${BEFORE_SRC:0:8} -> ${AFTER_SRC:0:8}" "$([ "$BEFORE_SRC" = "$AFTER_SRC" ] && echo 0 || echo 1)"
-record "dev-db-untouched" "開発DBの件数/最新created_at不変" "$BEFORE_DEV -> $AFTER_DEV" "$([ "$BEFORE_DEV" != "unavailable" ] && [ "$BEFORE_DEV" = "$AFTER_DEV" ] && echo 0 || echo 1)"
+record "dev-db-untouched" "開発DBの件数/最新created_at不変" "$BEFORE_DEV -> $AFTER_DEV" "$(dev_db_untouched_ok "$BEFORE_DEV" "$AFTER_DEV" && echo 0 || echo 1)"
 record "no-real-discord-in-copy" "コピー内の discord.com 記述0件" "${REAL_REFS}件" "$([ "$REAL_REFS" = "0" ] && echo 0 || echo 1)"
 
 echo
