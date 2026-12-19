@@ -25,7 +25,7 @@ public class PollenLevelTest {
 
     @Test
     void testPollenLevelCheckError(){
-        assertThatThrownBy(() -> { PollenLevel.of(-1); })
+        assertThatThrownBy(() -> PollenLevel.of(-1) )
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }
