@@ -361,6 +361,23 @@ Caused by: java.lang.IllegalArgumentException:
 <p><strong>たとえ話：</strong>「赤なのがいつもどおり」のランプは、警告の役に立ちません。本当に壊れて赤になっても「いつもの赤」と見分けられず、正しく直したら緑になって「壊れた」ように見えます。それに Gradle は、赤が1つでもあると <code>BUILD FAILED</code> になるので、いつも赤いテストがあると、全体がずっと失敗のままになります。</p>
 </div>
 
+<div class="box concept" id="why-lambda">
+<span class="box-label">🟢 例外のテストで、メソッドを直接呼ばずに <code>() -&gt;</code> で渡すのはなぜ</span>
+<p>テストの中で <code>PollenLevel.of(-1)</code> と直接書くと、<strong>その行で例外が飛び出し、テストはそこで止まって赤</strong>になります。後ろに確かめる行を書いても、そこまで進みません。逆に、例外が出なければそのまま緑で終わります。確かめる人が、どこにもいません。</p>
+<table>
+<tr><th><code>of(-1)</code> を直接呼ぶだけのテスト</th><th>結果</th></tr>
+<tr><td>元のまま（負の数で例外を投げる。正しい）</td><td class="ng">赤（<code>IllegalArgumentException</code> でテストが止まる）</td></tr>
+<tr><td>わざと壊す（負の数でも <code>FEW</code> を返す）</td><td class="ng">緑</td></tr>
+</table>
+<p class="cap">2026-12-19 に、実際のテストと、コピー環境で確かめた結果です。</p>
+<p><strong>たとえ話：</strong>爆発するかもしれない箱を、自分の手で開けると、爆発したらそこで終わりです。処理班（AssertJ）に<strong>箱ごと渡して</strong>、防護室の中で開けてもらえば、「爆発した。種類は〇〇」と報告してもらえます。爆発しなかったときも、「爆発しなかった」と教えてくれます。</p>
+<p><code>() -&gt; 呼び出し</code> は、<strong>今すぐ呼ぶのではなく、「呼び方」を渡す</strong>書き方です（<span class="term" tabindex="0" data-tooltip="「後で実行する処理」を、値のように渡すための書き方。「()&nbsp;-&gt;」の右側が、後で実行される中身">ラムダ式</span>）。<code>assertThatThrownBy</code> は、受け取った「呼び方」を自分で呼び、飛んできた例外を受け止めてから、種類を確かめます。例外が飛んでこなかったときは、赤にします（4章の上の箱の表のとおり）。</p>
+<pre><code>assertThatThrownBy(() -&gt; 〈例外が出るはずの呼び出し〉)
+        .isInstanceOf(〈例外の種類〉.class)</code></pre>
+<p class="cap">クラスの名前の後ろに <code>.class</code> を付けると、「その種類」を値として渡せます。</p>
+<p><strong>同じ形は、あなたのコードにもあります。</strong><code>PollenIngestService</code> の <code>.orElseThrow(() -&gt; new IllegalStateException(…))</code> です。こちらも「例外の作り方」を渡しておき、観測地点が見つからなかったときだけ、<code>orElseThrow</code> がそれを呼びます。</p>
+</div>
+
 <div class="box warning">
 <span class="box-label">🟡 <code>@Test</code> の import 先</span>
 <p>IntelliJ の補完で、別のライブラリの <code>Test</code> が候補に出ることがあります。使うのは <code>org.junit.jupiter.api.Test</code> です（最初からある <code>PollenNotifyApplicationTests</code> と同じ）。</p>
@@ -405,7 +422,7 @@ Caused by: java.lang.IllegalArgumentException:
 </ul>
 
 <h2>更新履歴</h2>
-<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li><li>2026-12-09：判断③に「そもそも何が問題なのか」の補足（たとえ話と、並びを入れ替えたときの実測）を追加</li><li>2026-12-13：判断③で C を選ぶ場合の順番（テストが先、直すのは後）と、チェックリスト2項目を追加</li><li>2026-12-13：C を先に実装したことと、入れ替えの確認結果を追記</li><li>2026-12-13：1章に「テスト1つで、何をするのか」（呼ぶ→比べる→実行、@CsvSource の1行＝1問）を追加。1章の表の shouldNotify の説明を、今の比べ方に合わせて追記</li><li>2026-12-13：4章に「assertThat は2種類ある（AssertJ と Hamcrest）」を追加（実際に出たコンパイルエラーと読み方つき）</li><li>2026-12-14：4章に「@CsvSource の中は、ただの文字」と「例外のテストを try / catch で書くと、バグを見逃す」を追加（実際のテストで出たエラーと、コピー環境でわざと壊して試した結果つき）</li><li>2026-12-19：4章に「例外のテストは、例外が出たら緑」を追加（仕様と逆を確かめるテストが、正しいコードで赤・壊したコードで緑になる実測つき）</li></ul>
+<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li><li>2026-12-09：判断③に「そもそも何が問題なのか」の補足（たとえ話と、並びを入れ替えたときの実測）を追加</li><li>2026-12-13：判断③で C を選ぶ場合の順番（テストが先、直すのは後）と、チェックリスト2項目を追加</li><li>2026-12-13：C を先に実装したことと、入れ替えの確認結果を追記</li><li>2026-12-13：1章に「テスト1つで、何をするのか」（呼ぶ→比べる→実行、@CsvSource の1行＝1問）を追加。1章の表の shouldNotify の説明を、今の比べ方に合わせて追記</li><li>2026-12-13：4章に「assertThat は2種類ある（AssertJ と Hamcrest）」を追加（実際に出たコンパイルエラーと読み方つき）</li><li>2026-12-14：4章に「@CsvSource の中は、ただの文字」と「例外のテストを try / catch で書くと、バグを見逃す」を追加（実際のテストで出たエラーと、コピー環境でわざと壊して試した結果つき）</li><li>2026-12-19：4章に「例外のテストは、例外が出たら緑」を追加（仕様と逆を確かめるテストが、正しいコードで赤・壊したコードで緑になる実測つき）</li><li>2026-12-19：4章に「例外のテストで、メソッドを直接呼ばずに () -&gt; で渡すのはなぜ」を追加（直接呼ぶテストの実測、ラムダ式のたとえ話、orElseThrow との共通点）</li></ul>
 
 <script>
 (function () {
