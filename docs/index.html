@@ -94,11 +94,11 @@
 </div>
 <p class="dash-sub">完了 7 ／ 進行中 1 ／ 未着手 2</p>
 </div>
-<div class="dash-card"><h3>ドキュメント</h3><p class="dash-big">25 件</p><ul class="docbars">
-<li><span class="docbars-name">Guides</span><span class="docbars-bar"><span class="badge-guide" style="width:100.0%"></span></span><span class="docbars-n">11</span></li>
-<li><span class="docbars-name">References</span><span class="docbars-bar"><span class="badge-ref" style="width:90.9%"></span></span><span class="docbars-n">10</span></li>
-<li><span class="docbars-name">Design Decisions</span><span class="docbars-bar"><span class="badge-design" style="width:9.1%"></span></span><span class="docbars-n">1</span></li>
-<li><span class="docbars-name">Plans</span><span class="docbars-bar"><span class="badge-plan" style="width:27.3%"></span></span><span class="docbars-n">3</span></li>
+<div class="dash-card"><h3>ドキュメント</h3><p class="dash-big">26 件</p><ul class="docbars">
+<li><span class="docbars-name">Guides</span><span class="docbars-bar"><span class="badge-guide" style="width:100.0%"></span></span><span class="docbars-n">12</span></li>
+<li><span class="docbars-name">References</span><span class="docbars-bar"><span class="badge-ref" style="width:83.3%"></span></span><span class="docbars-n">10</span></li>
+<li><span class="docbars-name">Design Decisions</span><span class="docbars-bar"><span class="badge-design" style="width:8.3%"></span></span><span class="docbars-n">1</span></li>
+<li><span class="docbars-name">Plans</span><span class="docbars-bar"><span class="badge-plan" style="width:25.0%"></span></span><span class="docbars-n">3</span></li>
 </ul></div>
 </div>
 <div class="dash-card"><h3>フェーズ別の課題</h3><div class="table-wrap"><table class="dash-table"><thead><tr><th class="col-phase">Phase</th><th class="col-id">課題</th><th>内容</th><th class="col-state">状態</th></tr></thead><tbody>
@@ -111,12 +111,12 @@
 <tr><td>O</td><td>認証(設定APIを守る)</td><td><span class="chip chip-todo">未着手</span></td></tr>
 </tbody></table></div></div>
 <div class="dash-grid dash-grid2"><div class="dash-card"><h3>最近の資料</h3><ul class="recent">
+<li><span class="doc-meta">2026-12-19</span> <span class="badge badge-guide">Guides</span> <a href="guides/2026-12-19_別のPCで始める.html">別の PC(出先のノートPC)で pollen-notify を始める</a></li>
 <li><span class="doc-meta">2026-12-19</span> <span class="badge badge-guide">Guides</span> <a href="guides/2026-12-19_Phase3課題M-通知設定のREST-API.html">Phase 3 課題M：通知設定を見る・変える REST API</a></li>
 <li><span class="doc-meta">2026-12-06</span> <span class="badge badge-guide">Guides</span> <a href="guides/2026-12-06_Phase3課題L-単体テスト入門.html">Phase 3 課題L：単体テスト入門（PollenLevel と NotificationDecision）</a></li>
 <li><span class="doc-meta">2026-12-06</span> <span class="badge badge-ref">References</span> <a href="references/2026-12-06_Flywayのチェックサム.html">Flyway のチェックサムと、適用済みのマイグレーションを書き換えない理由</a></li>
 <li><span class="doc-meta">2026-11-29</span> <span class="badge badge-ref">References</span> <a href="references/2026-11-29_Entityの保存と入力チェックと時刻.html">Entity の保存・入力チェック・時刻でつまずいた所</a></li>
 <li><span class="doc-meta">2026-11-29</span> <span class="badge badge-ref">References</span> <a href="references/2026-11-29_DB型とJava型の対応表.html">DB の列の型と Java の型の対応表</a></li>
-<li><span class="doc-meta">2026-11-28</span> <span class="badge badge-ref">References</span> <a href="references/2026-11-28_外部キーの持ち方.html">外部キーの持ち方（@ManyToOne と Long）</a></li>
 </ul></div>
 <div class="dash-card"><h3>残っている作業</h3>
 <p class="dash-sub">Claude の作業（<code>roadmap.md</code> の未チェック）</p>
@@ -133,6 +133,12 @@
 <p style="color: #4b5563;">プロジェクト全体の進め方・Phase 単位の手順を示すドキュメント。「これから何をするか」を最初に読む。</p>
 
 <ul class="doc-list">
+  <li>
+    <a href="guides/2026-12-19_別のPCで始める.html">別の PC(出先のノートPC)で pollen-notify を始める</a>
+    <span class="doc-meta">2026-12-19</span>
+    <span class="phase-badge">環境</span>
+    <p class="doc-desc">JDK・Python・Docker が入っていない Windows PC で、clone して続きをやる手順。setup.cmd が足りない道具だけを管理者権限なしで用意し、db-start.cmd / db-stop.cmd で DB を起動・停止する。PC に何が残るか（元に戻す方法）、困ったとき、元の PC でノートPCの状態をまねて確かめた結果つき。チェックリストで進捗管理。</p>
+  </li>
   <li>
     <a href="guides/2026-12-19_Phase3課題M-通知設定のREST-API.html">Phase 3 課題M：通知設定を見る・変える REST API</a>
     <span class="doc-meta">2026-12-19</span>
@@ -322,6 +328,7 @@ docs/
 <h2>🗓 時系列（最近の更新順）</h2>
 <table>
 <tr><th>日付</th><th>カテゴリ</th><th>ドキュメント</th></tr>
+<tr><td>2026-12-19</td><td><span class="badge badge-guide">Guide</span></td><td><a href="guides/2026-12-19_別のPCで始める.html">別の PC(出先のノートPC)で pollen-notify を始める</a></td></tr>
 <tr><td>2026-12-19</td><td><span class="badge badge-guide">Guide</span></td><td><a href="guides/2026-12-19_Phase3課題M-通知設定のREST-API.html">Phase 3 課題M：通知設定を見る・変える REST API</a></td></tr>
 <tr><td>2026-12-06</td><td><span class="badge badge-guide">Guide</span></td><td><a href="guides/2026-12-06_Phase3課題L-単体テスト入門.html">Phase 3 課題L：単体テスト入門（PollenLevel と NotificationDecision）</a></td></tr>
 <tr><td>2026-12-06</td><td><span class="badge badge-ref">Ref</span></td><td><a href="references/2026-12-06_Flywayのチェックサム.html">Flyway のチェックサムと、適用済みのマイグレーションを書き換えない理由</a></td></tr>

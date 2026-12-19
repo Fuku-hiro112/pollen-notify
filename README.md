@@ -57,6 +57,17 @@
 - Claude は feature/* ブランチ作成 → main/develop 直接コミット禁止
 - ターン終了時の auto-commit / セッション終了時の develop マージは hook で自動化
 
+## 別の PC で始める(JDK・Python・Docker が無くても可)
+
+Windows なら、管理者権限なしで、足りない道具だけを持ち運び用で用意できる。
+
+1. `git clone -b feature/phase1-docker-compose-setup https://github.com/Fuku-hiro112/pollen-notify.git C:\dev\pollen-notify`(一時フォルダの下には置かない)
+2. `setup.cmd` を実行する(JDK 21・Python・PostgreSQL のうち、無い物だけを `%LOCALAPPDATA%\pollen-notify\tools` に用意)。終わったらターミナルを開き直す
+3. `db-start.cmd` で DB を起動する(Docker があれば docker compose、無ければ持ち運び用の PostgreSQL)
+4. `./gradlew test --tests "com.fuku.pollen_notify.service.*"`
+
+詳しい手順: [docs/guides/2026-12-19_別のPCで始める.html](docs/guides/2026-12-19_別のPCで始める.html)。Claude Code の決まりは `CLAUDE.md` と `.claude/rules/` にあり、どの PC でも同じに読み込まれる。
+
 ## ディレクトリ構成
 
 ```

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>別の PC(出先のノートPC)で pollen-notify を始める</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { background-color: #FBFAF7; color: #1F2530; }
+  body { font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+         max-width: 900px; margin: 0 auto; padding: 2rem; line-height: 1.8; font-size: 16px; }
+  h1 { border-bottom: 3px solid #1F6B4A; padding-bottom: 0.5rem; font-size: 1.7rem; }
+  h2 { border-left: 5px solid #1F6B4A; padding-left: 0.6rem; margin-top: 2.6rem; font-size: 1.3rem; }
+  h3 { margin-top: 1.6rem; font-size: 1.1rem; }
+  a { color: #1D4F91; }
+  .lead { color: #4A5361; }
+  .step-num { display: inline-block; background: #B23A2E; color: #FFFFFF; border-radius: 50%;
+              width: 1.9rem; height: 1.9rem; line-height: 1.9rem; text-align: center; margin-right: 0.5rem; font-size: 1rem; }
+
+  /* tooltip */
+  .term { border-bottom: 1px dotted #1D4F91; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tooltip); position: absolute; left: 0; top: 1.7em; z-index: 10;
+    width: max-content; max-width: 320px; white-space: normal;
+    background: #1F2530; color: #F5F6F8; padding: 0.5rem 0.7rem; border-radius: 6px;
+    font-size: 0.88rem; line-height: 1.5; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  }
+
+  /* 色分けボックス: 背景は淡色、文字は濃色で固定 */
+  .box { padding: 0.9rem 1.1rem; margin: 1rem 0; border-radius: 6px; border-left: 5px solid; color: #1F2530; }
+  .box > :first-child { margin-top: 0; } .box > :last-child { margin-bottom: 0; }
+  .box-label { font-weight: bold; display: block; margin-bottom: 0.3rem; }
+  .concept        { background: #E7F4EC; border-color: #1F6B4A; }
+  .implementation { background: #E6EFFA; border-color: #1D4F91; }
+  .warning        { background: #FBF0CC; border-color: #A06A00; }
+  .danger         { background: #F9E1DD; border-color: #B23A2E; }
+  .tip            { background: #EDE8F8; border-color: #5B3FA8; }
+  .user-task      { background: #FFFFFF; border: 2px dashed #1F6B4A; border-left-width: 5px; }
+
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; background: #FFFFFF; }
+  th, td { border: 1px solid #C9CEC4; padding: 0.5rem 0.8rem; text-align: left; vertical-align: top; }
+  th { background: #EEF0EA; }
+  td.fill { background: #FFFBEA; color: #1F2530; padding: 0.3rem; }
+  td.fill textarea { width: 100%; box-sizing: border-box; min-height: 3.2rem; resize: vertical;
+                     font: inherit; font-size: 0.92rem; line-height: 1.5; padding: 0.3rem 0.4rem;
+                     background: #FFFFFF; color: #1F2530; border: 1px solid #9AA09A; border-radius: 4px; }
+  td.fill textarea:focus { outline: 2px solid #1D4F91; border-color: #1D4F91; }
+  td.fill textarea::placeholder { color: #6A7380; }
+  .save-note { color: #4A5361; font-size: 0.9rem; margin-bottom: 0; }
+  td.ok { background: #E7F4EC; } td.ng { background: #F9E1DD; }
+  .cap { color: #4A5361; font-size: 0.9rem; }
+  code { background: #EEF0EA; color: #1F2530; padding: 0.1rem 0.4rem; border-radius: 3px; font-size: 0.9em; }
+  pre { background: #F1F3EE; color: #1F2530; border: 1px solid #D8DCD4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: transparent; padding: 0; }
+  .ln { color: #6A7380; user-select: none; }
+  .hl { background: #F9E1DD; }
+
+  .toc { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.8rem 1.5rem; border-radius: 6px; }
+  .toc ol { margin: 0.3rem 0; }
+  .diagram { margin: 1.5rem 0; text-align: center; background: #FFFFFF; border: 1px solid #D8DCD4; border-radius: 6px; padding: 0.5rem; }
+  .diagram svg { max-width: 100%; height: auto; }
+  .diagram figcaption { color: #4A5361; font-size: 0.9rem; }
+
+  details { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.7rem 1rem; border-radius: 6px; margin: 0.5rem 0; }
+  summary { cursor: pointer; font-weight: bold; }
+  .ab { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 700px) { .ab { grid-template-columns: 1fr; } body { padding: 1rem; } }
+
+  /* checklist */
+  ul.checklist { list-style: none; padding-left: 0; }
+  ul.checklist li { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.35rem 0; }
+  ul.checklist input[type=checkbox] { margin-top: 0.45rem; width: 1.1rem; height: 1.1rem; flex: none; }
+  ul.checklist li.done .check-body { text-decoration: line-through; color: #5A6472; }
+  .progress-bar { background: #DDE0D8; border-radius: 99px; height: 10px; overflow: hidden; }
+  .progress-fill { background: #1F6B4A; height: 100%; width: 0; transition: width .2s; }
+  .progress-label { font-weight: bold; margin: 0.5rem 0 0.3rem; }
+  .reset-btn { margin: 0.4rem 0; background: #FFFFFF; color: #1F2530; border: 1px solid #9AA09A; border-radius: 4px; padding: 0.2rem 0.7rem; cursor: pointer; }
+  /* チェック欄の中の長いコマンドを、はみ出させずに折り返す */
+  ul.checklist .check-body { flex: 1; min-width: 0; }
+  ul.checklist pre { white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<h1>別の PC(出先のノートPC)で pollen-notify を始める</h1>
+<p class="lead">対象：Windows の PC で、GitHub から pollen-notify を取り込んで、続きをやるとき ／ 作成日 2026-12-19<br>
+JDK・Python・Docker が入っていない PC でも、<strong>管理者権限なしで</strong>同じように動きます。上から順に進めてください。</p>
+
+<nav class="toc">
+<strong>目次</strong>
+<ol>
+  <li><a href="#idea">しくみ（何が自動で用意されるか）</a></li>
+  <li><a href="#before">先に入っている必要があるもの</a></li>
+  <li><a href="#steps">手順</a></li>
+  <li><a href="#changes">この PC に何が残るか（元に戻す方法）</a></li>
+  <li><a href="#trouble">困ったとき</a></li>
+  <li><a href="#checked">確かめたこと</a></li>
+</ol>
+</nav>
+
+<h2 id="idea">1. しくみ（何が自動で用意されるか）</h2>
+<div class="box tip">
+<span class="box-label">🟣 たとえ話：引っ越し先の台所に「調理器具セット」を開ける</span>
+<p>引っ越した先の台所に鍋が無くても、<code>setup.cmd</code> という「調理器具セット」を開けると、<strong>足りない鍋だけ</strong>が棚に並びます。もう持っている鍋は、そのまま使います。ガスコンロ（Docker）が無ければ、卓上コンロ（持ち運び用の PostgreSQL）を出します。</p>
+<p>どれも <span class="term" tabindex="0" data-tooltip="インストーラーを使わず、フォルダに置くだけで動く版。PC 全体の設定を変えず、管理者権限も要らない">持ち運び用（ポータブル版）</span>なので、PC にインストールはしません。</p>
+</div>
+<table>
+<tr><th>道具</th><th>何に使うか</th><th>無いときに用意するもの</th></tr>
+<tr><td>JDK 21</td><td>ビルドとテスト（<code>./gradlew</code>）、アプリの起動</td><td>Eclipse Temurin 21.0.13.1+2</td></tr>
+<tr><td>Python 3</td><td>ダッシュボードの更新、Claude が動かす e2e</td><td>Python 3.13.17（embeddable 版）</td></tr>
+<tr><td>PostgreSQL 16</td><td>アプリと e2e の DB</td><td>Docker が使えないときだけ、PostgreSQL 16.16 のバイナリ</td></tr>
+</table>
+<p class="cap">ダウンロードする版とファイルの指紋（SHA256）は、<code>scripts/setup/setup.ps1</code> に固定して書いてあります。指紋が合わないファイルは使いません。</p>
+
+<div class="box concept">
+<span class="box-label">🟢 Claude の決まりも、リポジトリに入っています</span>
+<p>レビューの指摘を TODO で書く、コードを変えたら e2e を実行して表で報告する、課題ごとに push する、などの決まりは、<code>.claude/rules/</code> と <code>CLAUDE.md</code> にあります。この PC で Claude Code を開けば、同じ決まりで動きます。</p>
+</div>
+
+<h2 id="before">2. 先に入っている必要があるもの</h2>
+<table>
+<tr><th>もの</th><th>理由</th></tr>
+<tr><td>Git for Windows</td><td>clone するため。Windows の Claude Code も、これに入っている Git Bash を使います</td></tr>
+<tr><td>Claude Code</td><td>いつもどおり、指導・レビューを受けるため</td></tr>
+<tr><td>ネット回線</td><td>初回だけ、最大で約 570MB をダウンロードします（JDK 約 196MB、Python 約 11MB、PostgreSQL 約 361MB）。PostgreSQL は Docker が無いときだけ。この PC の回線では、3つで約 6 分半でした</td></tr>
+</table>
+<p>IntelliJ・Docker・Python・JDK は、入っていなくて大丈夫です。</p>
+
+<h2 id="steps">3. 手順</h2>
+<ul class="checklist">
+  <li><strong>置き場所を決めて clone する。</strong>作業しているのは <code>feature/phase1-docker-compose-setup</code> ブランチなので、それを指定します（GitHub の既定は <code>main</code> で、最新の作業が入っていません）。
+    <pre><code>git clone -b feature/phase1-docker-compose-setup https://github.com/Fuku-hiro112/pollen-notify.git C:\dev\pollen-notify</code></pre>
+    <span class="cap">一時フォルダ（<code>%TEMP%</code> の下）には置かないでください。そこに置いたコピーでは、Claude Code が <code>CLAUDE.md</code> と <code>.claude/rules</code> を読み込みませんでした（2026-12-19 に実測）。<code>C:\dev\</code> の下などにしてください。</span></li>
+  <li><strong><code>setup.cmd</code> をダブルクリックする</strong>（ターミナルから <code>.\setup.cmd</code> でも同じ）。最後に表が出て、それぞれの道具が「PC にあり」「用意した」のどれかになっていれば成功です。何度実行しても大丈夫です（2回目からは何もダウンロードしません）。</li>
+  <li><strong>ターミナル・IntelliJ・Claude Code を、いったん全部閉じて開き直す。</strong>JDK を用意したときに設定した <code>JAVA_HOME</code> を、読み込ませるためです。</li>
+  <li><strong>（Discord に本当に通知したいときだけ）<code>.env</code> の <code>WEBHOOK_URL=</code> に、Discord の Webhook の URL を書く。</strong>この URL は秘密なので、GitHub には入っていません。元の PC の <code>.env</code> から、自分で写してください。空のままでも、アプリは起動します。</li>
+  <li><strong><code>db-start.cmd</code> を実行して、DB を起動する。</strong>「準備できました」と出れば成功です。Docker がある PC では、今までどおり <code>docker compose</code> で起動します。</li>
+  <li><strong>単体テストを動かす。</strong><code>./gradlew test --tests "com.fuku.pollen_notify.service.*"</code>（PowerShell なら <code>.\gradlew.bat</code>）。<code>BUILD SUCCESSFUL</code> になれば成功です。</li>
+  <li><strong>アプリを起動する。</strong>IntelliJ が無ければ <code>./gradlew bootRun</code>。ログに <code>Started PollenNotifyApplication</code> と出れば成功です。止めるときは <code>Ctrl + C</code>。</li>
+  <li><strong>このフォルダで Claude Code を開く。</strong>最初に「このフォルダを信頼するか」と聞かれたら、信頼する。「このプロジェクトの決まりを教えて」と聞くと、<code>.claude/rules</code> の内容で答えます。</li>
+  <li><strong>終わるときは <code>db-stop.cmd</code> で DB を止める。</strong>データは残ります。次は <code>db-start.cmd</code> から始めれば続きができます。</li>
+</ul>
+
+<h2 id="changes">4. この PC に何が残るか（元に戻す方法）</h2>
+<table>
+<tr><th>残るもの</th><th>いつ</th><th>元に戻すには</th></tr>
+<tr><td><code>%LOCALAPPDATA%\pollen-notify\tools\</code>（JDK・Python・PostgreSQL）</td><td>その道具が PC に無かったとき</td><td>フォルダごと消す</td></tr>
+<tr><td><code>%LOCALAPPDATA%\pollen-notify\pgdata\</code>（DB のデータ）</td><td>持ち運び用の PostgreSQL を起動したとき</td><td>DB を止めてから、フォルダごと消す</td></tr>
+<tr><td>ユーザー環境変数 <code>JAVA_HOME</code></td><td>Java が1つも無かったとき</td><td>「環境変数を編集」で消す</td></tr>
+<tr><td><code>%USERPROFILE%\.gradle\gradle.properties</code> の <code>org.gradle.java.installations.paths</code> の1行</td><td>JDK 21 ではない Java だけがあったとき（<code>JAVA_HOME</code> は変えずに、Gradle にだけ JDK 21 の場所を教える）</td><td>その1行を消す</td></tr>
+<tr><td>リポジトリの中の <code>.env</code></td><td>無かったとき（<code>.env.example</code> から作る）</td><td>消す（Git には入らない）</td></tr>
+</table>
+<p class="cap">PC 全体の設定（管理者が必要なもの）は変えません。<code>setup.cmd</code> は、その1回の実行だけ PowerShell のスクリプト実行を許可して動きます。</p>
+
+<h2 id="trouble">5. 困ったとき</h2>
+<table>
+<tr><th>こう出た</th><th>まず見ること</th></tr>
+<tr><td>「Java が見つかりません」「JAVA_HOME is not set」</td><td>手順3（開き直す）をしたか。してもだめなら、<code>setup.cmd</code> をもう一度実行して、表の JDK の行を見る</td></tr>
+<tr><td>「Python 3 が見つかりません」</td><td><code>setup.cmd</code> を実行する。Python は <code>bash scripts/python.sh &lt;スクリプト&gt;</code> で動かす（Microsoft Store の「偽の python」を避けるため）</td></tr>
+<tr><td><code>db-start.cmd</code> で「起動に失敗しました」</td><td>表示されたログの最後を見る。5432 番を別の PostgreSQL や Docker が使っていると起動できない</td></tr>
+<tr><td>「ハッシュが一致しません」</td><td>ダウンロードが途中で壊れた可能性。もう一度 <code>setup.cmd</code>。何度やっても同じなら、Claude に表示を見せる</td></tr>
+<tr><td>Claude が決まりを知らないように見える</td><td>clone した場所が一時フォルダの下でないか（手順1）。Claude Code を、clone したフォルダで開いているか</td></tr>
+</table>
+
+<h2 id="checked">6. 確かめたこと（2026-12-19）</h2>
+<p>元の PC で、ノートPCの状態をまねて確かめました。PATH から Docker・Java・Python を外し、持ち運び用の道具だけが使える状態にしています。</p>
+<table>
+<tr><th>確かめたこと</th><th>結果</th></tr>
+<tr><td><code>setup.ps1</code>（Windows PowerShell 5.1）で3つの道具を用意</td><td class="ok">ダウンロード・指紋の照合・展開が成功。2回目は何もせず 0.5 秒で終わった</td></tr>
+<tr><td>道具がそろっている PC で <code>setup.ps1</code></td><td class="ok">何もダウンロードせず、「PC にあり」「Docker を使う」と表示</td></tr>
+<tr><td>新しく clone したときの改行</td><td class="ok"><code>.sh</code>・<code>.py</code> は LF、<code>.cmd</code>・<code>.ps1</code> は CRLF</td></tr>
+<tr><td>持ち運び用 JDK だけで単体テスト</td><td class="ok">12件成功（Gradle の JDK 自動検出を切っても同じ）</td></tr>
+<tr><td>持ち運び用 Python でダッシュボードの確認</td><td class="ok">「最新です」</td></tr>
+<tr><td><code>db-start.cmd</code> / <code>db-stop.cmd</code>（持ち運び用 PostgreSQL）</td><td class="ok">まっさらからの初期化・2回目の起動・状態表示・停止が成功</td></tr>
+<tr><td>その DB にアプリを起動（<code>java -jar</code> と <code>./gradlew bootRun</code>）</td><td class="ok">Flyway V1〜V4 を適用して起動。<code>WEBHOOK_URL</code> は空のまま</td></tr>
+<tr><td>隔離 e2e（持ち運び用の PostgreSQL・Python・JDK）</td><td class="ok">全12項目 PASS。Docker がある PC のいつもの e2e も、全12項目 PASS のまま</td></tr>
+<tr><td>clone したフォルダ（<code>C:\dev</code> の下、親フォルダの決まりが無い場所）で Claude Code に質問</td><td class="ok"><code>CLAUDE.md</code> と <code>.claude/rules</code> の4つを読み込み、TODO・push・e2e・Python の決まりどおりに答えた</td></tr>
+</table>
+<p class="cap">確かめていないこと：実際に別の PC で動かすこと、Visual C++ の部品（DLL）が無い PC で JDK から写す動き（この PC には部品があるため。写した DLL で PostgreSQL が動くことは確かめた）、Windows の SmartScreen などの警告の出方。</p>
+
+<h2>更新履歴</h2>
+<ul><li>2026-12-19：新規作成（setup.cmd・db-start.cmd・db-stop.cmd と、.claude/rules を追加したときに作成）</li></ul>
+
+<script>
+(function () {
+  const PAGE_KEY = 'pollen-notify:another-pc-setup';
+
+  function nearestSectionId(el) {
+    let n = el;
+    while (n) {
+      let p = n.previousElementSibling;
+      while (p) {
+        if (/^H[1-6]$/.test(p.tagName) && p.id) return p.id;
+        p = p.previousElementSibling;
+      }
+      if (n.id) return n.id;
+      n = n.parentElement;
+    }
+    return 'root';
+  }
+
+  function setup(ul, idx) {
+    const sectionKey = nearestSectionId(ul);
+    const items = Array.from(ul.children).filter(c => c.tagName === 'LI');
+
+    items.forEach((li, i) => {
+      if (li.querySelector(':scope > input[type="checkbox"]')) return;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.id = `${PAGE_KEY}:${sectionKey}:${idx}:${i}`;
+      const body = document.createElement('span');
+      body.className = 'check-body';
+      while (li.firstChild) body.appendChild(li.firstChild);
+      li.appendChild(cb);
+      li.appendChild(body);
+      if (localStorage.getItem(cb.id) === '1') { cb.checked = true; li.classList.add('done'); }
+      cb.addEventListener('change', () => {
+        li.classList.toggle('done', cb.checked);
+        localStorage.setItem(cb.id, cb.checked ? '1' : '0');
+        update();
+      });
+    });
+
+    const wrap = document.createElement('div');
+    wrap.innerHTML =
+      '<div class="progress-label"><span class="progress-text"></span></div>' +
+      '<div class="progress-bar"><div class="progress-fill"></div></div>' +
+      '<div class="checklist-controls"><button type="button" class="reset-btn">リセット</button></div>';
+    ul.parentNode.insertBefore(wrap, ul);
+
+    function update() {
+      const total = items.length;
+      const done = items.filter(li => li.classList.contains('done')).length;
+      wrap.querySelector('.progress-text').textContent =
+        `${done} / ${total} 完了` + (done === total && total > 0 ? ' 🎉' : '');
+      wrap.querySelector('.progress-fill').style.width = (total ? (done / total * 100) : 0) + '%';
+    }
+
+    wrap.querySelector('.reset-btn').addEventListener('click', () => {
+      if (!confirm('このチェックリストの状態をリセットしますか？')) return;
+      items.forEach(li => {
+        const cb = li.querySelector(':scope > input[type="checkbox"]');
+        if (cb) { cb.checked = false; li.classList.remove('done'); localStorage.removeItem(cb.id); }
+      });
+      update();
+    });
+    update();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('ul.checklist').forEach((ul, i) => setup(ul, i));
+  });
+})();
+
+</script>
+</body>
+</html>
