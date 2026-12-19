@@ -80,7 +80,7 @@
 <!-- DASHBOARD:START -->
 <section id="dashboard" class="dash">
 <h2>📊 ダッシュボード <span class="dash-updated">更新 2026-12-19</span></h2>
-<p class="dash-note">この表示は <code>docs/roadmap.md</code> と各フォルダの資料から自動で作っています（<code>python scripts/docs/update_dashboard.py</code>）。</p>
+<p class="dash-note">この表示は <code>docs/roadmap.md</code> と各フォルダの資料から自動で作っています（<code>bash scripts/python.sh scripts/docs/update_dashboard.py</code>）。</p>
 <div class="dash-grid">
 <div class="dash-card dash-now"><h3>いまやること</h3>
 <p class="dash-big">Phase 3 課題M <span class="chip chip-doing">進行中</span></p><p>通知設定の取得・更新 REST API(Controller / DTO / バリデーション / エラー応答)</p>
@@ -120,7 +120,7 @@
 </ul></div>
 <div class="dash-card"><h3>残っている作業</h3>
 <p class="dash-sub">Claude の作業（<code>roadmap.md</code> の未チェック）</p>
-<ul><li>J(g): e2e の CSV を「今日の日付(JST)」で生成するよう直し、「今日のデータ無し」シナリオを追加して全体実行・結果表を報告</li><li>課題Jガイドの「現状」表示を✅に更新</li></ul>
+<ul><li>J(g): e2e の CSV を「今日の日付(JST)」で生成するよう直し、「今日のデータ無し」シナリオを追加して全体実行・結果表を報告(2026-12-19 時点: run.sh の CSV は今日の日付になっている。「今日のデータ無し」シナリオは未追加。run_cron_time.sh の CSV は 2026-03-01 固定のまま)</li><li>課題Jガイドの「現状」表示を✅に更新</li></ul>
 <p class="dash-sub">繰り越し（該当する課題で扱う）：5 件</p>
 <ul><li><code>findFirstByOrderByMeasuredAtDesc</code> が全地点の最新(FIXME) <span class="dash-sub">→ 課題N</span></li><li><code>&quot;27123&quot;</code> の重複(<code>IngestRunner</code> と <code>Scheduler</code>) <span class="dash-sub">→ 課題N</span></li><li>通知判定は、設定値と**実際の花粉数**を比べる(2026-12-13 決定。レベルの下限値ではない)。設定値とちょうど等しいときも通知する(「以上」。2026-12-13 決定) <span class="dash-sub">→ 課題N</span></li><li>通知時間帯(設定項目)をどう持つか <span class="dash-sub">→ 課題K で判断し、M〜N で扱う</span></li><li>設定 API の Controller のテスト(<code>@WebMvcTest</code> / <code>MockMvcTester</code>)。M では curl と e2e で確かめ、「認証なしは断られる」を確かめる O でまとめて学ぶ(2026-12-19 決定) <span class="dash-sub">→ 課題O</span></li></ul>
 </div></div>

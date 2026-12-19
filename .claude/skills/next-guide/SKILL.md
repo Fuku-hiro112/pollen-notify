@@ -36,7 +36,7 @@ description: pollen-notify で課題(Phase 2 の F〜J、Phase 3 の K〜O な�
    - `docs/index.html` の Guides 一覧の先頭に、新しいガイドを追記する(既存の項目と同じ書式)。
    - `docs/roadmap.md` の該当課題を `進行中` にし、ガイドのパスを書く。前の課題が完了したなら `完了` にする。
    - 前の課題のガイドの「現状」表示が古ければ✅に直す(チェックボックスの状態は localStorage なので触らない)。
-   - **ダッシュボードを更新する**: `python scripts/docs/update_dashboard.py` を実行する(`docs/index.html` 冒頭のダッシュボードを、`roadmap.md` と資料の一覧から作り直す)。`roadmap.md` の状態を変えたとき、資料を追加したときは必ず実行する。
+   - **ダッシュボードを更新する**: `bash scripts/python.sh scripts/docs/update_dashboard.py` を実行する(`docs/index.html` 冒頭のダッシュボードを、`roadmap.md` と資料の一覧から作り直す)。`roadmap.md` の状態を変えたとき、資料を追加したときは必ず実行する。
 5. **表示を確認する**: HTML が崩れていないこと(タグの閉じ忘れ、リンク先の存在)を確認する。可能ならブラウザ系ツールで開いて見る。
 6. **コミットする**: `task-commit` スキルに従う。ガイド作成は1つのタスク。
 7. **push する**: 課題が1つ終わるごとに push する(2026-12-19 ユーザー指示)。完了した課題のコミットと、このガイドのコミットが済んだ後に、今の feature ブランチを `git push origin <ブランチ>` で1回送る。

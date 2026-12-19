@@ -1,6 +1,6 @@
 """docs/index.html のダッシュボードを、docs/roadmap.md と docs/ 配下の資料から作り直す。
 
-使い方(リポジトリのルートで):  python scripts/docs/update_dashboard.py
+使い方(リポジトリのルートで):  bash scripts/python.sh scripts/docs/update_dashboard.py
   --check を付けると、index.html を書き換えずに、最新かどうかだけを確かめる(古ければ終了コード1)。
 
 読むもの:
@@ -137,7 +137,7 @@ def build(phases, claude_todo, carry, docs, today):
         next(((p, t) for p, t in tasks if t["status"] == "未着手"), None)
     out = ['<section id="dashboard" class="dash">', '<h2>📊 ダッシュボード <span class="dash-updated">更新 %s</span></h2>' % today,
            '<p class="dash-note">この表示は <code>docs/roadmap.md</code> と各フォルダの資料から自動で作っています'
-           '（<code>python scripts/docs/update_dashboard.py</code>）。</p>', '<div class="dash-grid">']
+           '（<code>bash scripts/python.sh scripts/docs/update_dashboard.py</code>）。</p>', '<div class="dash-grid">']
 
     # いまやること
     out.append('<div class="dash-card dash-now"><h3>いまやること</h3>')
