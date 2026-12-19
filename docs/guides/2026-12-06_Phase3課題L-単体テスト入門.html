@@ -348,6 +348,19 @@ Caused by: java.lang.IllegalArgumentException:
 <p>正常な値のテストと、例外のテストは、<strong>別のメソッドに分けます</strong>。例外の確かめ方は、3章の手順4の手がかりにあります。</p>
 </div>
 
+<div class="box warning" id="error-test-green">
+<span class="box-label">🔴 例外のテストは、例外が出たら緑</span>
+<p>テストの色には約束があります。<strong>緑は「仕様どおり」、赤は「仕様と違う」</strong>です。例外のテストも同じで、<strong>正しいコード（例外を投げる）で緑、壊れたコード（例外を投げない）で赤</strong>になるように書きます。</p>
+<p>「<code>-1</code> を渡して、例外で赤くなった」は、「例外を確かめた」ではありません。そのテストが確かめているのは、「<code>-1</code> なら <code>FEW</code> が返る」です。仕様と逆のことを確かめているので、色も逆になります。</p>
+<table>
+<tr><th><code>of()</code> の状態</th><th>「<code>-1</code> なら <code>FEW</code>」と確かめるテスト</th><th>例外を確かめるテスト（<code>assertThatThrownBy</code>）</th></tr>
+<tr><td>元のまま（負の数で例外を投げる。正しい）</td><td class="ng">赤（正しいのに失敗する）</td><td class="ok">緑（正しいので合格）</td></tr>
+<tr><td>わざと壊す（負の数でも <code>FEW</code> を返す）</td><td class="ng">緑（壊れているのに合格する）</td><td class="ok">赤（壊れたことに気づける）</td></tr>
+</table>
+<p class="cap">「<code>-1</code> なら <code>FEW</code>」の列は 2026-12-19、例外を確かめる列は 2026-12-14 に、コピー環境で確かめた結果です。</p>
+<p><strong>たとえ話：</strong>「赤なのがいつもどおり」のランプは、警告の役に立ちません。本当に壊れて赤になっても「いつもの赤」と見分けられず、正しく直したら緑になって「壊れた」ように見えます。それに Gradle は、赤が1つでもあると <code>BUILD FAILED</code> になるので、いつも赤いテストがあると、全体がずっと失敗のままになります。</p>
+</div>
+
 <div class="box warning">
 <span class="box-label">🟡 <code>@Test</code> の import 先</span>
 <p>IntelliJ の補完で、別のライブラリの <code>Test</code> が候補に出ることがあります。使うのは <code>org.junit.jupiter.api.Test</code> です（最初からある <code>PollenNotifyApplicationTests</code> と同じ）。</p>
@@ -392,7 +405,7 @@ Caused by: java.lang.IllegalArgumentException:
 </ul>
 
 <h2>更新履歴</h2>
-<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li><li>2026-12-09：判断③に「そもそも何が問題なのか」の補足（たとえ話と、並びを入れ替えたときの実測）を追加</li><li>2026-12-13：判断③で C を選ぶ場合の順番（テストが先、直すのは後）と、チェックリスト2項目を追加</li><li>2026-12-13：C を先に実装したことと、入れ替えの確認結果を追記</li><li>2026-12-13：1章に「テスト1つで、何をするのか」（呼ぶ→比べる→実行、@CsvSource の1行＝1問）を追加。1章の表の shouldNotify の説明を、今の比べ方に合わせて追記</li><li>2026-12-13：4章に「assertThat は2種類ある（AssertJ と Hamcrest）」を追加（実際に出たコンパイルエラーと読み方つき）</li><li>2026-12-14：4章に「@CsvSource の中は、ただの文字」と「例外のテストを try / catch で書くと、バグを見逃す」を追加（実際のテストで出たエラーと、コピー環境でわざと壊して試した結果つき）</li></ul>
+<ul><li>2026-12-06：新規作成（課題Kの完了を受けて作成）</li><li>2026-12-09：判断③に「そもそも何が問題なのか」の補足（たとえ話と、並びを入れ替えたときの実測）を追加</li><li>2026-12-13：判断③で C を選ぶ場合の順番（テストが先、直すのは後）と、チェックリスト2項目を追加</li><li>2026-12-13：C を先に実装したことと、入れ替えの確認結果を追記</li><li>2026-12-13：1章に「テスト1つで、何をするのか」（呼ぶ→比べる→実行、@CsvSource の1行＝1問）を追加。1章の表の shouldNotify の説明を、今の比べ方に合わせて追記</li><li>2026-12-13：4章に「assertThat は2種類ある（AssertJ と Hamcrest）」を追加（実際に出たコンパイルエラーと読み方つき）</li><li>2026-12-14：4章に「@CsvSource の中は、ただの文字」と「例外のテストを try / catch で書くと、バグを見逃す」を追加（実際のテストで出たエラーと、コピー環境でわざと壊して試した結果つき）</li><li>2026-12-19：4章に「例外のテストは、例外が出たら緑」を追加（仕様と逆を確かめるテストが、正しいコードで赤・壊したコードで緑になる実測つき）</li></ul>
 
 <script>
 (function () {
