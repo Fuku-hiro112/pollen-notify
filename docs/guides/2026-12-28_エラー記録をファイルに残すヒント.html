@@ -144,7 +144,7 @@
   <li><strong><code>.gitignore</code> に日誌の置き場所を足す。</strong> このリポジトリは公開されていて、今はログを除外する行がありません。<br><span class="cap">手がかり：フォルダごと除外する書き方。足したあと <code>git status</code> に日誌が出ないこと。</span></li>
   <li><strong><code>application.yml</code> の <code>logging:</code> に、書き出し先を足す。</strong><br><span class="cap">手がかり：<code>logging.file.name</code>(書き出すファイル)、<code>logging.threshold.file</code>(ファイルに書く重さの下限)。どちらも <a href="https://docs.spring.io/spring-boot/4.0/reference/features/logging.html">Spring Boot 4.0 の Logging</a> に説明があります。</span></li>
   <li><strong>古い日誌の片づけを確かめる。</strong> 何も足さなくても、古い日誌は既定で7つまで残して消えます。<br><span class="cap">手がかり：<code>logging.logback.rollingpolicy.max-history</code></span></li>
-  <li><strong>わざと失敗させて、日誌を見る。</strong> 本物の URL は使いません。<br><span class="cap">手がかり：<code>.env</code> の webhook の URL を、存在しない相手(例：<code>http://localhost:9/dummy-secret</code>)に一時的に変える。日誌を <code>dummy-secret</code> で検索して、<strong>0件</strong>なら成功。終わったら <code>.env</code> を戻す。</span></li>
+  <li><strong>わざと失敗させて、日誌を見る。</strong> 送信が動くのは毎朝7時の定期実行だけなので、自分では待たず、Claude に頼みます。本物の URL も <code>.env</code> も使いません。<br><span class="cap">頼み方の例：「隔離 e2e と同じやり方のコピーで、Discord の相手をつながらない <code>http://localhost:9/dummy-secret</code> にして送信を失敗させ、日誌を <code>dummy-secret</code> で検索して」。<strong>0件</strong>で、失敗したことは書かれていれば成功。</span></li>
 </ol>
 
 <h2 id="pitfalls">5. ハマりやすい所</h2>
@@ -173,8 +173,7 @@
   <li>送信の失敗の文から、URL が出ないようにした</li>
   <li><code>.gitignore</code> に日誌の置き場所を足した</li>
   <li><code>application.yml</code> に書き出し先を足した</li>
-  <li>ダミーの URL で失敗させ、日誌に <code>dummy-secret</code> が無いことを確かめた</li>
-  <li><code>.env</code> を元に戻した</li>
+  <li>Claude にダミーの URL で失敗させてもらい、日誌に <code>dummy-secret</code> が無いことを確かめた</li>
   <li>Claude に「日誌の設定を見て」とレビューを頼んだ</li>
 </ul>
 
