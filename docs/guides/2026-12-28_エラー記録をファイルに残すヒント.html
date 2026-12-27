@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>エラーの記録をファイルに残し、Claude に読ませる</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { background-color: #FBFAF7; color: #1F2530; }
+  body { font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+         max-width: 900px; margin: 0 auto; padding: 2rem; line-height: 1.8; font-size: 16px; }
+  h1 { border-bottom: 3px solid #1F6B4A; padding-bottom: 0.5rem; font-size: 1.7rem; }
+  h2 { border-left: 5px solid #1F6B4A; padding-left: 0.6rem; margin-top: 2.6rem; font-size: 1.3rem; }
+  h3 { margin-top: 1.6rem; font-size: 1.1rem; }
+  a { color: #1D4F91; }
+  .lead { color: #4A5361; }
+  .step-num { display: inline-block; background: #B23A2E; color: #FFFFFF; border-radius: 50%;
+              width: 1.9rem; height: 1.9rem; line-height: 1.9rem; text-align: center; margin-right: 0.5rem; font-size: 1rem; }
+
+  /* tooltip */
+  .term { border-bottom: 1px dotted #1D4F91; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tooltip); position: absolute; left: 0; top: 1.7em; z-index: 10;
+    width: max-content; max-width: 320px; white-space: normal;
+    background: #1F2530; color: #F5F6F8; padding: 0.5rem 0.7rem; border-radius: 6px;
+    font-size: 0.88rem; line-height: 1.5; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  }
+
+  /* 色分けボックス: 背景は淡色、文字は濃色で固定 */
+  .box { padding: 0.9rem 1.1rem; margin: 1rem 0; border-radius: 6px; border-left: 5px solid; color: #1F2530; }
+  .box > :first-child { margin-top: 0; } .box > :last-child { margin-bottom: 0; }
+  .box-label { font-weight: bold; display: block; margin-bottom: 0.3rem; }
+  .concept        { background: #E7F4EC; border-color: #1F6B4A; }
+  .implementation { background: #E6EFFA; border-color: #1D4F91; }
+  .warning        { background: #FBF0CC; border-color: #A06A00; }
+  .danger         { background: #F9E1DD; border-color: #B23A2E; }
+  .tip            { background: #EDE8F8; border-color: #5B3FA8; }
+  .user-task      { background: #FFFFFF; border: 2px dashed #1F6B4A; border-left-width: 5px; }
+
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; background: #FFFFFF; }
+  th, td { border: 1px solid #C9CEC4; padding: 0.5rem 0.8rem; text-align: left; vertical-align: top; }
+  th { background: #EEF0EA; }
+  td.fill { background: #FFFBEA; color: #1F2530; padding: 0.3rem; }
+  td.fill textarea { width: 100%; box-sizing: border-box; min-height: 3.2rem; resize: vertical;
+                     font: inherit; font-size: 0.92rem; line-height: 1.5; padding: 0.3rem 0.4rem;
+                     background: #FFFFFF; color: #1F2530; border: 1px solid #9AA09A; border-radius: 4px; }
+  td.fill textarea:focus { outline: 2px solid #1D4F91; border-color: #1D4F91; }
+  td.fill textarea::placeholder { color: #6A7380; }
+  .save-note { color: #4A5361; font-size: 0.9rem; margin-bottom: 0; }
+  td.ok { background: #E7F4EC; } td.ng { background: #F9E1DD; }
+  .cap { color: #4A5361; font-size: 0.9rem; }
+  code { background: #EEF0EA; color: #1F2530; padding: 0.1rem 0.4rem; border-radius: 3px; font-size: 0.9em; }
+  pre { background: #F1F3EE; color: #1F2530; border: 1px solid #D8DCD4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: transparent; padding: 0; }
+  .ln { color: #6A7380; user-select: none; }
+  .hl { background: #F9E1DD; }
+
+  .toc { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.8rem 1.5rem; border-radius: 6px; }
+  .toc ol { margin: 0.3rem 0; }
+  .diagram { margin: 1.5rem 0; text-align: center; background: #FFFFFF; border: 1px solid #D8DCD4; border-radius: 6px; padding: 0.5rem; }
+  .diagram svg { max-width: 100%; height: auto; }
+  .diagram figcaption { color: #4A5361; font-size: 0.9rem; }
+
+  details { background: #FFFFFF; border: 1px solid #D8DCD4; padding: 0.7rem 1rem; border-radius: 6px; margin: 0.5rem 0; }
+  summary { cursor: pointer; font-weight: bold; }
+  .ab { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 700px) { .ab { grid-template-columns: 1fr; } body { padding: 1rem; } }
+
+  /* checklist */
+  ul.checklist { list-style: none; padding-left: 0; }
+  ul.checklist li { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.35rem 0; }
+  ul.checklist input[type=checkbox] { margin-top: 0.45rem; width: 1.1rem; height: 1.1rem; flex: none; }
+  ul.checklist li.done .check-body { text-decoration: line-through; color: #5A6472; }
+  .progress-bar { background: #DDE0D8; border-radius: 99px; height: 10px; overflow: hidden; }
+  .progress-fill { background: #1F6B4A; height: 100%; width: 0; transition: width .2s; }
+  .progress-label { font-weight: bold; margin: 0.5rem 0 0.3rem; }
+  .reset-btn { margin: 0.4rem 0; background: #FFFFFF; color: #1F2530; border: 1px solid #9AA09A; border-radius: 4px; padding: 0.2rem 0.7rem; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<h1>エラーの記録をファイルに残し、Claude に読ませる</h1>
+<p class="lead">対象：<code>application.yml</code> と <code>DiscordNotificationSender</code>・<code>PollenNotificationScheduler</code> ／ 作成日 2026-12-28<br>
+このページは <strong>答えではなくヒント</strong>です。コードは書いていません。書くのはあなたです（<span class="term" tabindex="0" data-tooltip="このプロジェクトは学習が第一目的。Claudeは実装を代行せず、設計相談・レビュー・ヒント出しに徹する約束">メンター方針</span>）。</p>
+
+<nav class="toc">
+<strong>目次</strong>
+<ol>
+  <li><a href="#now">今のコードと、この作業の位置づけ</a></li>
+  <li><a href="#secret">先に知っておくこと：日誌に秘密が混じる</a></li>
+  <li><a href="#design">設計の判断（あなたが決める）</a></li>
+  <li><a href="#steps">進め方（書く順番）</a></li>
+  <li><a href="#pitfalls">ハマりやすい所</a></li>
+  <li><a href="#claude">できあがったら、Claude に読ませる</a></li>
+  <li><a href="#check">理解度チェック</a></li>
+  <li><a href="#next">次にやること（チェックリスト）</a></li>
+</ol>
+</nav>
+
+<div class="box concept"><span class="box-label">ひとことで言うと</span>
+<p>今のアプリは、失敗の理由を画面に話すだけで、メモを残しません。ウィンドウを閉じると消えます。これを<strong>日誌に書き残す</strong>ようにすると、「昨日通知が来なかったのはなぜ?」を後から調べられます。Claude にも日誌を読ませられるので、当てずっぽうの答えが減ります。</p></div>
+<p class="cap">ロードマップの課題ではない、小さな追加です。課題M の途中なら、M を終えてからで構いません。</p>
+
+<h2 id="now">1. 今のコードと、この作業の位置づけ</h2>
+<ul>
+  <li>エラーは <code>PollenNotificationScheduler</code> の <code>log.error(…, e)</code> の2か所(取得の失敗と、送信の失敗)で出しています。</li>
+  <li><code>application.yml</code> には、ファイルに書く設定がありません。Spring Boot は、何も設定しなければ<strong>画面(コンソール)にだけ</strong>出します。</li>
+  <li>学習のために、SQL と、SQL に入れた値も出しています(<code>org.hibernate.SQL</code> と <code>orm.jdbc.bind</code>)。画面で見るにはよいのですが、日誌に全部書くと、大事なエラーが埋もれます。</li>
+</ul>
+
+<h2 id="secret">2. 先に知っておくこと：日誌に秘密が混じる</h2>
+<div class="box danger"><span class="box-label">いちばん大事</span>
+<p>Discord への送信が<strong>通信の失敗</strong>(ネットが切れた、相手が見つからない)で落ちると、エラーの文に <strong>webhook の URL がまるごと</strong>入ります。この URL は、知っている人なら誰でも投稿できる「合鍵」です。</p></div>
+<ol>
+  <li><code>RestClient</code> は、通信に失敗すると <span class="term" tabindex="0" data-tooltip="相手のサーバーまでたどり着けなかったときに Spring が投げる例外。返事が 404 や 500 だったときの例外とは別">ResourceAccessException</span> を投げます。</li>
+  <li>その文は <code>I/O error on POST request for "(送り先の URL)": …</code> という形です。URL の <code>?</code> より後ろだけは消えますが、webhook の合鍵は <code>?</code> より<strong>前</strong>にあるので残ります。</li>
+  <li><code>log.error("…", e)</code> は、例外の文をそのまま書きます。だから、日誌に合鍵が残ります。</li>
+</ol>
+<p class="cap">確かめ方：このアプリが使う Spring Framework 7.0.7 のソース(<code>DefaultRestClient</code> の <code>createResourceAccessException</code>)を読みました。実際に通信を切って試してはいません。</p>
+<p>返事が 404 や 500 のときの例外の文には、URL は入りません(同じく <code>StatusHandler</code> を読みました)。</p>
+
+<h2 id="design">3. 設計の判断（あなたが決める）</h2>
+<h3>判断1：合鍵を日誌に残さない方法</h3>
+<table>
+<tr><th>案</th><th>良い点</th><th>気をつける点</th></tr>
+<tr><td>A. 送信する側で受け止め、URL を含まない自分の例外に置き換える</td><td>合鍵を知っているクラスの中で片づく。呼ぶ側は URL を気にしなくてよい</td><td>元の例外を「原因」としてつなぐと、日誌に「Caused by」として URL がまた出る</td></tr>
+<tr><td>B. 記録する側で、例外を丸ごと渡さず、種類の名前だけを書く</td><td>変える所が少ない</td><td>記録する場所が増えるたびに、同じ注意が要る。調べる手がかりも減る</td></tr>
+<tr><td>C. 日誌に書く直前で、URL の形をした文字を伏せ字にする</td><td>どこから出ても効く</td><td>設定が難しい。形が変わるとすり抜ける</td></tr>
+</table>
+<p>おすすめは <strong>A</strong> です。課題Jで考えた「404 を独自の例外に翻訳する」と同じ考え方が使えます。</p>
+<table><tr><th>選んだ案と理由</th></tr><tr><td class="fill"><textarea data-save="secret" placeholder="例：A。合鍵を知っているのは送信のクラスだけだから"></textarea></td></tr></table>
+
+<h3>判断2：日誌に何を書くか</h3>
+<table>
+<tr><th>案</th><th>良い点</th><th>気をつける点</th></tr>
+<tr><td>A. 警告とエラーだけ</td><td>短く、読みやすい。SQL とその値が入らない</td><td>「今日のデータが無いのでスキップ」は info なので残らない</td></tr>
+<tr><td>B. 画面と同じものを全部</td><td>流れが追える</td><td>SQL で膨らむ。値も残る</td></tr>
+</table>
+<table><tr><th>選んだ案と理由</th></tr><tr><td class="fill"><textarea data-save="level" placeholder="例：A。まず失敗の理由だけ分かればよい"></textarea></td></tr></table>
+
+<h2 id="steps">4. 進め方（書く順番）</h2>
+<ol>
+  <li><strong>合鍵を守る(判断1)を先に作る。</strong> 日誌を作るのは、その後です。<br><span class="cap">手がかり：<code>send</code> の中で、どの例外を受け止めるか。新しい例外の文には何を書くと、後で調べやすいか。</span></li>
+  <li><strong><code>.gitignore</code> に日誌の置き場所を足す。</strong> このリポジトリは公開されていて、今はログを除外する行がありません。<br><span class="cap">手がかり：フォルダごと除外する書き方。足したあと <code>git status</code> に日誌が出ないこと。</span></li>
+  <li><strong><code>application.yml</code> の <code>logging:</code> に、書き出し先を足す。</strong><br><span class="cap">手がかり：<code>logging.file.name</code>(書き出すファイル)、<code>logging.threshold.file</code>(ファイルに書く重さの下限)。どちらも <a href="https://docs.spring.io/spring-boot/4.0/reference/features/logging.html">Spring Boot 4.0 の Logging</a> に説明があります。</span></li>
+  <li><strong>古い日誌の片づけを確かめる。</strong> 何も足さなくても、古い日誌は既定で7つまで残して消えます。<br><span class="cap">手がかり：<code>logging.logback.rollingpolicy.max-history</code></span></li>
+  <li><strong>わざと失敗させて、日誌を見る。</strong> 本物の URL は使いません。<br><span class="cap">手がかり：<code>.env</code> の webhook の URL を、存在しない相手(例：<code>http://localhost:9/dummy-secret</code>)に一時的に変える。日誌を <code>dummy-secret</code> で検索して、<strong>0件</strong>なら成功。終わったら <code>.env</code> を戻す。</span></li>
+</ol>
+
+<h2 id="pitfalls">5. ハマりやすい所</h2>
+<ul>
+  <li><strong>置き換えたのに URL が残る。</strong> 新しい例外に元の例外を渡すと、「Caused by」の行に元の文が出ます。</li>
+  <li><strong>ファイルができない。</strong> <code>logging.file.name</code> と <code>logging.file.path</code> を両方書くと、<code>path</code> は無視されます。片方だけにします。</li>
+  <li><strong>場所が思ったのと違う。</strong> <code>logs/…</code> のような書き方は、アプリを<strong>起動したフォルダ</strong>から数えます。</li>
+</ul>
+
+<h2 id="claude">6. できあがったら、Claude に読ませる</h2>
+<p>新しい道具はいりません。ファイルがあれば、このパソコンの Claude がそのまま読めます。頼み方の例：</p>
+<pre><code>昨日の通知が来なかった。原因を調べて。
+証拠は logs の中のファイルと、データベースの観測値。直し方はヒントで教えて。</code></pre>
+<div class="box warning"><span class="box-label">クラウドの Claude には見えません</span>
+<p>日誌はこのパソコンにだけあります。出先で見たいときは、自宅のパソコンで動く Claude に頼みます。日誌を GitHub に送って見せる方法は、公開リポジトリなので使いません。</p></div>
+
+<h2 id="check">理解度チェック</h2>
+<details><summary>Q1. 返事が 404 のときと、ネットが切れたときで、危なさが違うのはなぜ?</summary><p>404 は相手から返事が来ているので、例外の文は番号と本文だけです。ネットが切れたときは、どこへ送ろうとしたかを伝えるために、文に URL が入ります。</p></details>
+<details><summary>Q2. 日誌を作る前に、合鍵を守る作業をするのはなぜ?</summary><p>画面の文字は閉じれば消えますが、ファイルは残ります。先に日誌を作ると、その間の失敗で合鍵が残ってしまうかもしれません。</p></details>
+
+<h2 id="next">次にやること（チェックリスト）</h2>
+<p>実装はあなたが書きます。詰まったら最低1時間は自分で試してから、ヒントを求めてください。</p>
+<ul class="checklist">
+  <li>判断1(合鍵の守り方)を決めた</li>
+  <li>判断2(何を書くか)を決めた</li>
+  <li>送信の失敗の文から、URL が出ないようにした</li>
+  <li><code>.gitignore</code> に日誌の置き場所を足した</li>
+  <li><code>application.yml</code> に書き出し先を足した</li>
+  <li>ダミーの URL で失敗させ、日誌に <code>dummy-secret</code> が無いことを確かめた</li>
+  <li><code>.env</code> を元に戻した</li>
+  <li>Claude に「日誌の設定を見て」とレビューを頼んだ</li>
+</ul>
+
+<h2>更新履歴</h2>
+<ul><li>2026-12-28：新規作成</li></ul>
+
+<script>
+(function () {
+  const PAGE_KEY = '2026-12-28-error-log-file';
+
+  function nearestSectionId(el) {
+    let n = el;
+    while (n) {
+      let p = n.previousElementSibling;
+      while (p) {
+        if (/^H[1-6]$/.test(p.tagName) && p.id) return p.id;
+        p = p.previousElementSibling;
+      }
+      if (n.id) return n.id;
+      n = n.parentElement;
+    }
+    return 'root';
+  }
+
+  function setup(ul, idx) {
+    const sectionKey = nearestSectionId(ul);
+    const items = Array.from(ul.children).filter(c => c.tagName === 'LI');
+
+    items.forEach((li, i) => {
+      if (li.querySelector(':scope > input[type="checkbox"]')) return;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.id = `${PAGE_KEY}:${sectionKey}:${idx}:${i}`;
+      const body = document.createElement('span');
+      body.className = 'check-body';
+      while (li.firstChild) body.appendChild(li.firstChild);
+      li.appendChild(cb);
+      li.appendChild(body);
+      if (localStorage.getItem(cb.id) === '1') { cb.checked = true; li.classList.add('done'); }
+      cb.addEventListener('change', () => {
+        li.classList.toggle('done', cb.checked);
+        localStorage.setItem(cb.id, cb.checked ? '1' : '0');
+        update();
+      });
+    });
+
+    const wrap = document.createElement('div');
+    wrap.innerHTML =
+      '<div class="progress-label"><span class="progress-text"></span></div>' +
+      '<div class="progress-bar"><div class="progress-fill"></div></div>' +
+      '<div class="checklist-controls"><button type="button" class="reset-btn">リセット</button></div>';
+    ul.parentNode.insertBefore(wrap, ul);
+
+    function update() {
+      const total = items.length;
+      const done = items.filter(li => li.classList.contains('done')).length;
+      wrap.querySelector('.progress-text').textContent =
+        `${done} / ${total} 完了` + (done === total && total > 0 ? ' 🎉' : '');
+      wrap.querySelector('.progress-fill').style.width = (total ? (done / total * 100) : 0) + '%';
+    }
+
+    wrap.querySelector('.reset-btn').addEventListener('click', () => {
+      if (!confirm('このチェックリストの状態をリセットしますか？')) return;
+      items.forEach(li => {
+        const cb = li.querySelector(':scope > input[type="checkbox"]');
+        if (cb) { cb.checked = false; li.classList.remove('done'); localStorage.removeItem(cb.id); }
+      });
+      update();
+    });
+    update();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('ul.checklist').forEach((ul, i) => setup(ul, i));
+  });
+})();
+
+/* 設計判断の表：textarea[data-save] を localStorage に自動保存（表を使わないならこのブロックごと削除） */
+(function () {
+  const PAGE_KEY = '2026-12-28-error-log-file';
+  const keyOf = el => `${PAGE_KEY}:fill:${el.dataset.save}`;
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('textarea[data-save]').forEach(el => {
+      const saved = localStorage.getItem(keyOf(el));
+      if (saved !== null) el.value = saved;
+      el.addEventListener('input', () => localStorage.setItem(keyOf(el), el.value));
+    });
+  });
+})();
+</script>
+</body>
+</html>
