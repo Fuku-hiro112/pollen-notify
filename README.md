@@ -99,7 +99,7 @@ Windows なら、管理者権限なしで、足りない道具だけを持ち運
 ### 手順
 
 ```bash
-# 1. 環境変数を準備 (DB の dev デフォルト値が入っている)
+# 1. 環境変数を準備 (POSTGRES_PASSWORD は自分で決めたものに変える)
 cp .env.example .env
 
 # 2. PostgreSQL を起動
