@@ -193,9 +193,21 @@
 <table>
 <tr><th>案</th><th>中身</th><th>良い点</th><th>気になる点</th></tr>
 <tr><td>A</td><td>PUT：項目を全部送る</td><td>「送らなかった項目」をどう扱うか迷わない。全部の項目に「必須」のチェックを付ければよい</td><td>1項目だけ変えたいときも、全部送る</td></tr>
-<tr><td>B</td><td>PATCH：変えたい項目だけ送る</td><td>送る量が少ない</td><td>「送られなかった」と「空（null）を送った」を見分ける必要があり、ぐっと難しくなる</td></tr>
+<tr><td>B</td><td>PATCH：変えたい項目だけ送る</td><td>送る量が少ない</td><td>「送られなかった項目は変えない」を自分で書く。項目名の書き間違いに気づきにくい（下の実測）</td></tr>
 <tr><td colspan="2">あなたの選択と理由</td><td colspan="2" class="fill"><textarea data-save="d2" placeholder="例：A。理由は…"></textarea></td></tr>
 </table>
+<h4>PATCH はどのくらい難しいか（2026-12-31 追記）</h4>
+<p>送られなかった項目は、受付用紙（DTO）の中で <code>null</code> になります。<code>null</code> を送ったときも同じ <code>null</code> で、<strong>record で受けると見分けがつきません</strong>。「空にする」と「変えない」の両方が要るアプリでは、これが難所です。<strong>この設定は全項目が NOT NULL で、「空にする」が無い</strong>ので、「<code>null</code> なら変えない」と決めれば済みます。</p>
+<table>
+<tr><th>送った本文</th><th>PUT（全項目に <code>@NotNull</code>）</th><th>PATCH（<code>@NotNull</code> なし）</th></tr>
+<tr><td>3項目全部（68文字）</td><td>200</td><td>200</td></tr>
+<tr><td><code>{"notifyPollenCount":30}</code>（24文字）</td><td>400</td><td>200（残りの2項目は <code>null</code>）</td></tr>
+<tr><td><code>{"notifyPollenCount":null}</code></td><td>400</td><td>200（全部 <code>null</code>）</td></tr>
+<tr><td><code>{}</code></td><td>400</td><td>200（全部 <code>null</code>）</td></tr>
+<tr><td><code>{"notifyPolenCount":30}</code>（l が1つ足りない）</td><td>400</td><td><strong>200（全部 <code>null</code>。間違いに気づけない）</strong></td></tr>
+<tr><td><code>{"notifyPollenCount":0}</code></td><td>400</td><td>400（<code>@Positive</code> は効く）</td></tr>
+</table>
+<p class="cap">使い捨てのコピーで、<code>@WebMvcTest</code> を使って実測（2026-12-31）。DB への保存は試していません。手がかり：PATCH の DTO は <code>int</code> ではなく、<code>null</code> を入れられる <code>Integer</code> で受けます。</p>
 
 <h3>③ 入力チェックをどこでするか</h3>
 <p>今は entity の <code>of()</code> が、作るときに値をチェックしています。API から来た値を、どこで確かめるかを決めます。</p>
@@ -342,7 +354,8 @@
 </ul>
 
 <h2>更新履歴</h2>
-<ul><li>2026-12-19：新規作成（課題Lの完了を受けて作成）。2章④と4章の応答は、使い捨てのコントローラを実際のサーバーとして起動して確かめた結果</li></ul>
+<ul><li>2026-12-19：新規作成（課題Lの完了を受けて作成）。2章④と4章の応答は、使い捨てのコントローラを実際のサーバーとして起動して確かめた結果</li>
+<li>2026-12-31：2章②に、PATCH の難しさの実測を追記。「ぐっと難しくなる」は、この設定には言い過ぎだったので直した</li></ul>
 
 <script>
 (function () {
