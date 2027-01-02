@@ -123,7 +123,7 @@
 </table>
 
 <figure class="diagram">
-<svg viewBox="0 0 860 220" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="15">
+<svg viewBox="0 0 860 270" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="15">
   <defs><marker id="ar" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1F2530"/></marker></defs>
   <rect x="10" y="70" width="130" height="70" rx="8" fill="#FFFFFF" stroke="#1F2530"/>
   <text x="75" y="100" text-anchor="middle" fill="#1F2530">curl など</text>
@@ -148,9 +148,13 @@
   <text x="170" y="62" text-anchor="middle" fill="#1D4F91" font-size="13">（リクエスト DTO）</text>
   <text x="170" y="165" text-anchor="middle" fill="#1D4F91" font-size="13">控え</text>
   <text x="170" y="182" text-anchor="middle" fill="#1D4F91" font-size="13">（レスポンス DTO）</text>
-  <text x="430" y="200" text-anchor="middle" fill="#4A5361" font-size="13">entity は窓口の外に出さない（中だけで使う）</text>
+  <line x1="465" y1="140" x2="500" y2="183" stroke="#1F2530" stroke-dasharray="5 4"/>
+  <line x1="655" y1="140" x2="620" y2="183" stroke="#1F2530" stroke-dasharray="5 4"/>
+  <rect x="440" y="185" width="240" height="70" rx="8" fill="#FFFFFF" stroke="#A02C2C" stroke-width="2"/>
+  <text x="560" y="213" text-anchor="middle" fill="#1F2530">entity（注文票）既存</text>
+  <text x="560" y="237" text-anchor="middle" fill="#4A5361" font-size="13">Service と Repository の間で渡す</text>
 </svg>
-<figcaption>この課題で作る流れ。窓口の外とやり取りするのは DTO で、entity は中だけで使う</figcaption>
+<figcaption>この課題で作る流れ。窓口の外とやり取りするのは DTO。entity（<code>NotificationPreference</code>）は、係の間で手渡される注文票。値のチェックは自分でする。中だけで使う</figcaption>
 </figure>
 
 <h3>Phase 3 の地図（この課題の位置）</h3>
@@ -403,7 +407,8 @@
 <li>2026-12-31：2章②に、PATCH の難しさの実測を追記。「ぐっと難しくなる」は、この設定には言い過ぎだったので直した</li>
 <li>2026-12-31：2章③に、チェックを両方に置く理由を追記</li>
 <li>2027-01-02：4章に、Controller の引数と、大文字・小文字の使い分けを追記</li>
-<li>2027-01-02：4章に、<code>static</code> の意味を追記</li></ul>
+<li>2027-01-02：4章に、<code>static</code> の意味を追記</li>
+<li>2027-01-02：1章の図に、entity の位置を追記</li></ul>
 
 <script>
 (function () {
