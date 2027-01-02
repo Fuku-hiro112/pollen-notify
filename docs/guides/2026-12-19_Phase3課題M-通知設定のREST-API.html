@@ -331,6 +331,31 @@
 <p>JSON の <code>"</code> をコマンドの中に書くと、シェルによって崩れることがあります。JSON をファイルに書いて、<code>curl.exe -X PUT -H "Content-Type: application/json" --data "@ファイル名" URL</code> のように渡すと、崩れません。</p>
 </div>
 
+<div class="box warning" id="method-args">
+<span class="box-label">🟡 Controller のメソッドの引数は、お客さんが書く欄になる（2027-01-02 追記）</span>
+<p>Service の <code>get(Long userId)</code> を呼ぶのは、自分のコードです。でも <strong>Controller のメソッドを呼ぶのは Spring</strong> で、引数の中身は URL から探します。<code>get(Long userId)</code> と書くと、受付用紙に「あなたは何番の人ですか？」という欄を作ったのと同じです。</p>
+<table>
+<tr><th>呼び方</th><th>userId に入る値</th><th>結果（隔離 e2e の環境で実測）</th></tr>
+<tr><td><code>/api/notification-preference</code></td><td><code>null</code>（空欄）</td><td>500</td></tr>
+<tr><td><code>…?userId=1</code></td><td>1</td><td>200。1番の人の設定</td></tr>
+<tr><td><code>…?userId=2</code></td><td>2</td><td>500（2番の人の設定がまだ無いため。あれば見えてしまう）</td></tr>
+</table>
+<p>判断①の B は「番号はお客さんに書かせず、店の側で決める」案なので、この欄は要りません。</p>
+</div>
+
+<div class="box tip" id="naming">
+<span class="box-label">🟣 大文字・小文字の使い分け（C# との違い。2027-01-02 追記）</span>
+<p>アノテーションは、メソッドに貼る<strong>付せん</strong>です。貼ってもメソッドのままで、名前の決まりも変わりません。違うのは言語の慣習です。</p>
+<table>
+<tr><th>対象</th><th>Java</th><th>C#</th></tr>
+<tr><td>クラス・record</td><td><code>PollenLevel</code></td><td><code>PollenLevel</code></td></tr>
+<tr><td>メソッド</td><td><strong><code>get</code></strong></td><td><strong><code>Get</code></strong></td></tr>
+<tr><td>変数・引数</td><td><code>userId</code></td><td><code>userId</code></td></tr>
+<tr><td>定数</td><td><strong><code>CITY_CODE</code></strong></td><td><strong><code>CityCode</code></strong></td></tr>
+</table>
+<p class="cap">慣習なので、破ってもコンパイルは通ります。</p>
+</div>
+
 <h2 id="claude">5. 実装後に私（Claude）がやること</h2>
 <div class="box implementation">
 <span class="box-label">🔵 e2e に API の確認を足す</span>
@@ -364,7 +389,8 @@
 <h2>更新履歴</h2>
 <ul><li>2026-12-19：新規作成（課題Lの完了を受けて作成）。2章④と4章の応答は、使い捨てのコントローラを実際のサーバーとして起動して確かめた結果</li>
 <li>2026-12-31：2章②に、PATCH の難しさの実測を追記。「ぐっと難しくなる」は、この設定には言い過ぎだったので直した</li>
-<li>2026-12-31：2章③に、チェックを両方に置く理由を追記</li></ul>
+<li>2026-12-31：2章③に、チェックを両方に置く理由を追記</li>
+<li>2027-01-02：4章に、Controller の引数と、大文字・小文字の使い分けを追記</li></ul>
 
 <script>
 (function () {
