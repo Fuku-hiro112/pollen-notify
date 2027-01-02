@@ -356,6 +356,18 @@
 <p class="cap">慣習なので、破ってもコンパイルは通ります。</p>
 </div>
 
+<div class="box tip" id="static">
+<span class="box-label">🟣 <code>static</code> は「クラスに1つだけ」の印（2027-01-02 追記）</span>
+<p>クラスは設計図、<code>new</code> で作るオブジェクトは実物の店員です。<code>static</code> が無いものは<strong>店員それぞれのメモ帳</strong>、付いたものは<strong>店の壁の貼り紙</strong>（全員で1枚を見る）にあたります。</p>
+<table>
+<tr><th>例</th><th>static</th><th>理由</th></tr>
+<tr><td>entity の <code>notifyPollenCount</code></td><td>付けない</td><td>設定ごとに値が違う。付けると全員が同じ値になってしまう</td></tr>
+<tr><td>Controller の <code>USER_ID</code></td><td>付ける</td><td>誰が見ても同じで、変わらない</td></tr>
+<tr><td>entity の <code>of()</code></td><td>付ける</td><td>まだ実物が無いときに、<code>NotificationPreference.of(…)</code> とクラスの名前で呼ぶため</td></tr>
+</table>
+<p>Spring は、ふつう Controller を1つしか作りません。だから <code>USER_ID</code> に <code>static</code> が無くても、<strong>動きは変わりません</strong>。「これは定数です」と読む人に伝えるために付けます。C# の <code>static readonly</code> と同じ考え方です。</p>
+</div>
+
 <h2 id="claude">5. 実装後に私（Claude）がやること</h2>
 <div class="box implementation">
 <span class="box-label">🔵 e2e に API の確認を足す</span>
@@ -390,7 +402,8 @@
 <ul><li>2026-12-19：新規作成（課題Lの完了を受けて作成）。2章④と4章の応答は、使い捨てのコントローラを実際のサーバーとして起動して確かめた結果</li>
 <li>2026-12-31：2章②に、PATCH の難しさの実測を追記。「ぐっと難しくなる」は、この設定には言い過ぎだったので直した</li>
 <li>2026-12-31：2章③に、チェックを両方に置く理由を追記</li>
-<li>2027-01-02：4章に、Controller の引数と、大文字・小文字の使い分けを追記</li></ul>
+<li>2027-01-02：4章に、Controller の引数と、大文字・小文字の使い分けを追記</li>
+<li>2027-01-02：4章に、<code>static</code> の意味を追記</li></ul>
 
 <script>
 (function () {
