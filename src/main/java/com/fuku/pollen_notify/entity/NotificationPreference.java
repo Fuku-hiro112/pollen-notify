@@ -2,8 +2,8 @@ package com.fuku.pollen_notify.entity;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
-import lombok.Getter;
 import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
@@ -94,5 +94,12 @@ public class NotificationPreference {
         notificationPreference.notifyPollenCount = notifyPollenCount;
         notificationPreference.notifyTime = notifyTime;
         return notificationPreference;
+    }
+
+    public void change(Long observationPointId, int notifyPollenCount, LocalTime notifyTime){
+        throw new UnsupportedOperationException("change は未実装");
+
+        // 1. 値を確かめる: of() から、observationPointId・notifyPollenCount・notifyTime の if を写す(全部で4行。user の2行は不要)
+        // 2. 値を入れる: 3項目とも this.notifyTime = notifyTime; の形で書く
     }
 }
